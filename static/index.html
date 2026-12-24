@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Call of Schiet</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='5' fill='%23f0641e'/><path d='M16 5v7M16 20v7M5 16h7M20 16h7' stroke='white' stroke-width='3'/></svg>">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<canvas id="beeld"></canvas>
+
+<!-- HOOFDMENU -->
+<main id="menu" class="scherm">
+  <header><h1>Call of <br>Schiet</h1><p>Team Deathmatch en Infected in de haven</p></header>
+  <section class="spelen">
+    <label for="naam">Jouw naam</label>
+    <input id="naam" maxlength="14" autocomplete="off" placeholder="Typ je naam">
+    <button id="maak" class="groot">Lobby aanmaken</button>
+    <label class="vink"><input type="checkbox" id="prive"> Privé, alleen met code of link</label>
+    <form id="joinform"><label for="code">Heb je een code?</label>
+      <div class="rij"><input id="code" maxlength="4" autocomplete="off" placeholder="ABCD"><button>Meedoen</button></div></form>
+    <h2>Open lobby's</h2>
+    <div id="lijst"></div>
+  </section>
+  <section class="uitrusting">
+    <h2>Maak je class</h2>
+    <div class="bouwer"></div>
+  </section>
+</main>
+
+<!-- LOBBY -->
+<main id="lobby" class="scherm" hidden>
+  <header><h1 id="lobbynaam"></h1></header>
+  <section class="uitnodigen">
+    <div><span>Lobbycode</span><strong id="lobbycode"></strong></div>
+    <div class="link"><span>Link voor je vrienden</span><div class="rij"><input id="link" readonly><button id="kopieer">Kopieer</button></div><p id="linkuitleg"></p></div>
+  </section>
+  <section id="teams">
+    <div class="team blauw"><h2 id="kop0">Team Blauw</h2><ul id="team0"></ul></div>
+    <div class="team oranje"><h2>Team Oranje</h2><ul id="team1"></ul></div>
+  </section>
+  <section class="opties">
+    <h2>Instellingen <small id="wiemag"></small></h2>
+    <label>Spelmodus <select id="o_modus"><option value="tdm">Team Deathmatch</option><option value="infected">Infected</option></select></label>
+    <label>Speeltijd <select id="o_minuten"><option value="3">3 minuten</option><option value="5">5 minuten</option><option value="8">8 minuten</option><option value="10">10 minuten</option><option value="15">15 minuten</option><option value="20">20 minuten</option></select></label>
+    <label id="l_doel">Punten om te winnen <select id="o_doel"><option value="10">10 kills</option><option value="20">20 kills</option><option value="30">30 kills</option><option value="40">40 kills</option><option value="50">50 kills</option><option value="75">75 kills</option><option value="100">100 kills</option></select></label>
+    <label>Aanvullen met bots <select id="o_bots"><option value="0">Geen bots</option><option value="1">tot 1 per team</option><option value="2">tot 2 per team</option><option value="3">tot 3 per team</option><option value="4">tot 4 per team</option></select></label>
+    <label>Niveau van bots <select id="o_niveau"><option>makkelijk</option><option>normaal</option><option>moeilijk</option></select></label>
+    <p id="modusuitleg"></p>
+  </section>
+  <section class="knoppen"><button id="start" class="groot">Start potje</button><button id="anderteam">Wissel van team</button><button id="andereclass">Verander class</button><button class="verlaat stil">Verlaat lobby</button><p id="wachttekst"></p></section>
+</main>
+
+<!-- IN HET SPEL -->
+<div id="hud" hidden>
+  <div id="kijker"></div>
+  <div id="kruis"><i></i><i></i><i></i><i></i></div>
+  <div id="raakkruis"><i></i><i></i><i></i><i></i></div>
+  <div id="pijn"></div><div id="wit"></div><div id="richting"></div>
+  <canvas id="kaart" width="190" height="190"></canvas>
+  <div id="stand"><b class="blauw" id="s0">0</b><span id="klok">0:00</span><b class="oranje" id="s1">0</b><small id="stand_doel"></small></div>
+  <div id="feed"></div>
+  <div id="punten"></div>
+  <div id="midden"></div>
+  <div id="hp"><span id="hpgetal">100</span><div><i id="hpbalk"></i></div></div>
+  <div id="wapen"><span id="wapennaam"></span><b id="mag"></b><span id="reserve"></span><small id="granaten"></small></div>
+</div>
+<div id="scorebord" hidden><h2 id="bordtitel"></h2><div id="bord"></div></div>
+<div id="pauze" class="scherm" hidden>
+  <section>
+    <button id="verder" class="groot">Klik om te spelen</button>
+    <dl><dt>W A S D</dt><dd>lopen</dd><dt>Muis</dt><dd>kijken en schieten</dd><dt>Rechtermuis</dt><dd>richten</dd><dt>Shift</dt><dd>rennen</dd><dt>Spatie</dt><dd>springen</dd><dt>C</dt><dd>bukken</dd><dt>R</dt><dd>herladen</dd><dt>1, 2, wiel</dt><dd>wapen wisselen</dd><dt>G</dt><dd>granaat of flashbang gooien</dd><dt>Tab</dt><dd>scorebord</dd><dt>Esc</dt><dd>dit menu</dd></dl>
+  </section>
+  <section>
+    <label>Muisgevoeligheid <input type="range" id="gevoelig" min="0.2" max="3" step="0.05"></label>
+    <label>Volume <input type="range" id="volume" min="0" max="1" step="0.05"></label>
+    <label>Kijkhoek <input type="range" id="fov" min="65" max="100" step="1"></label>
+    <label class="vink"><input type="checkbox" id="mooi"> Mooie schaduwen (uitzetten als het hapert)</label>
+    <div class="knoppen"><button id="pauzeclass">Verander class</button><button class="verlaat stil">Verlaat potje</button></div>
+  </section>
+</div>
+<dialog id="classkeuze"><h2>Maak je class</h2><div class="bouwer"></div><p id="classtip"></p><button id="classklaar" class="groot">Klaar</button></dialog>
+<div id="melding" role="status"></div>
+<div id="weg" class="scherm" hidden><section><h2>Geen verbinding met de server</h2><p>Draait het spel nog op de computer van de host? Dan kun je opnieuw verbinden.</p><button id="opnieuw" class="groot">Opnieuw verbinden</button></section></div>
+<script type="module" src="/static/main.js"></script>
+</body>
+</html>

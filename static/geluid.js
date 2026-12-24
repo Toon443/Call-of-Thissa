@@ -1,0 +1,70 @@
+// Alle geluiden worden hier gemaakt met ruis en tonen: er zijn geen geluidsbestanden nodig.
+let ctx, uit, ruis;
+export let volume = 0.6;
+
+export function start() {
+  if (ctx) { ctx.resume(); return; }
+  ctx = new AudioContext();
+  uit = ctx.createGain();
+  uit.gain.value = volume;
+  const demper = ctx.createDynamicsCompressor();
+  uit.connect(demper).connect(ctx.destination);
+  ruis = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+  const d = ruis.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+export function zetVolume(v) { volume = v; if (uit) uit.gain.value = v; }
+
+function knal(hard, pan, filter, duur, toon = 0, soort = "lowpass") {
+  if (!ctx || hard < 0.01) return;
+  const nu = ctx.currentTime, g = ctx.createGain(), p = ctx.createStereoPanner(), f = ctx.createBiquadFilter();
+  p.pan.value = Math.max(-1, Math.min(1, pan));
+  f.type = soort;
+  f.frequency.setValueAtTime(filter, nu);
+  f.frequency.exponentialRampToValueAtTime(Math.max(80, filter * 0.15), nu + duur);
+  g.gain.setValueAtTime(hard, nu);
+  g.gain.exponentialRampToValueAtTime(0.001, nu + duur);
+  const b = ctx.createBufferSource();
+  b.buffer = ruis;
+  b.connect(f).connect(g).connect(p).connect(uit);
+  b.start(nu, Math.random() * 0.4, duur);
+  if (toon) piep(toon, duur * 0.6, hard * 0.8, "sine", toon * 0.3, pan);
+}
+function piep(hz, duur, hard, vorm = "sine", naar = hz, pan = 0, wacht = 0) {
+  if (!ctx) return;
+  const nu = ctx.currentTime + wacht, o = ctx.createOscillator(), g = ctx.createGain(), p = ctx.createStereoPanner();
+  p.pan.value = Math.max(-1, Math.min(1, pan));
+  o.type = vorm;
+  o.frequency.setValueAtTime(hz, nu);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20, naar), nu + duur);
+  g.gain.setValueAtTime(hard, nu);
+  g.gain.exponentialRampToValueAtTime(0.001, nu + duur);
+  o.connect(g).connect(p).connect(uit);
+  o.start(nu); o.stop(nu + duur);
+}
+
+const SCHOT = {   // filter, duur, toon, hardheid
+  vk7: [3800, 0.17, 150, 0.5], wesp: [5200, 0.11, 210, 0.38], valk: [2600, 0.6, 85, 0.9],
+  beer: [2600, 0.2, 110, 0.55], ram: [2000, 0.35, 90, 0.8], havik: [3300, 0.24, 130, 0.62], kraker: [3000, 0.2, 115, 0.6],
+  dubbel: [1700, 0.42, 75, 0.95], donder: [2200, 0.25, 100, 0.65], snoek: [2400, 0.38, 95, 0.8],
+  reiger: [3000, 0.4, 100, 0.75], uil: [1100, 0.16, 180, 0.3], adelaar: [2000, 0.8, 65, 1.1],
+  stier: [2300, 0.2, 100, 0.55], zwijn: [3300, 0.14, 135, 0.48], walrus: [2000, 0.27, 85, 0.65],
+  spin: [6200, 0.09, 260, 0.32], hamer: [3400, 0.26, 130, 0.65],
+  mes: [1600, 0.16, 0, 0.35],
+  p9: [5600, 0.12, 240, 0.4], klap: [3000, 0.3, 120, 0.7],
+};
+export function schot(wapen, afstand = 0, pan = 0) {
+  const [f, d, t, h] = SCHOT[wapen] ?? SCHOT.vk7;
+  knal(h / (1 + afstand * 0.09), pan, f / (1 + afstand * 0.03), d + afstand * 0.004, t);
+}
+export const boem = (afstand, pan) => knal(1.3 / (1 + afstand * 0.05), pan, 1400, 1.1, 60);
+export const flash = (afstand, pan) => knal(1 / (1 + afstand * 0.05), pan, 6500, 0.35, 320);
+export const fluit = (duur) => piep(3400, duur, 0.12, "sine", 3300);
+export const raak = (hoofd) => piep(hoofd ? 1900 : 1200, 0.06, 0.25, "triangle", hoofd ? 1500 : 900);
+export const besmet = () => { piep(140, 0.9, 0.35, "sawtooth", 70); piep(210, 0.9, 0.2, "sawtooth", 95); };
+export const kill = () => { piep(660, 0.12, 0.25, "triangle"); piep(990, 0.2, 0.25, "triangle", 990, 0, 0.09); };
+export const au = () => knal(0.4, 0, 700, 0.15, 90);
+export const klik = () => knal(0.2, 0, 3500, 0.04, 0, "bandpass");
+export const herlaad = (duur) => { klik(); setTimeout(klik, duur * 550); setTimeout(klik, duur * 900); };
+export const stap = (hard = 0.07, pan = 0) => knal(hard, pan, 500 + Math.random() * 250, 0.09);
+export const tel = (laatste) => piep(laatste ? 880 : 440, laatste ? 0.4 : 0.12, 0.2, "square");
