@@ -1,0 +1,139 @@
+"""Computerspelers: lopen naar vijanden toe en schieten als ze iemand zien."""
+import math
+import random
+
+import wereld
+
+NIVEAUS = {   # reactietijd (s), mikfout (radialen), draaisnelheid (rad/s)
+    "makkelijk": (0.75, 0.085, 3.0),
+    "normaal": (0.45, 0.05, 4.5),
+    "moeilijk": (0.25, 0.026, 7.0),
+}
+NAMEN = ["Bot Henk", "Bot Sjaan", "Bot Kees", "Bot Truus", "Bot Bram", "Bot Fien", "Bot Joop", "Bot Miep"]
+
+
+def hoekverschil(a, b):
+    return (a - b + math.pi) % (2 * math.pi) - math.pi
+
+
+def denk(bot, potje, dt, nu):
+    """Eén stap van een bot. Wordt 30 keer per seconde aangeroepen."""
+    reactie, fout, draai = NIVEAUS[potje.lobby.niveau]
+    wapen = bot.wapen()
+    if potje.modus == "infected" and "bereik" not in wapen:
+        reactie, fout = reactie + 0.25, fout * 2.2     # paniek! anders winnen overlevers te vaak
+    oog = (bot.x, bot.y + 1.62, bot.z)
+    brein = bot.brein
+
+    # 0. Verblind door een flashbang? Dan staat de bot even te suffen.
+    if nu < brein.get("blind", 0):
+        bot.vlaggen, brein["doel"], brein["route"] = 0, None, []
+        bot.yaw += math.sin(nu * 5) * 2 * dt
+        return
+
+    # 1. Af en toe rondkijken: wie is de dichtstbijzijnde zichtbare vijand?
+    if nu >= brein.get("kijk", 0):
+        brein["kijk"] = nu + random.uniform(0.15, 0.3)
+        doel = None
+        for v in sorted(potje.vijanden(bot), key=lambda v: math.hypot(v.x - bot.x, v.z - bot.z)):
+            if wereld.vrij_zicht(oog, (v.x, v.y + v.hoogte() * 0.75, v.z)):
+                doel = v
+                break
+        if doel is not brein.get("doel"):
+            brein["doel"] = doel
+            brein["gezien"] = nu
+    doel = brein.get("doel")
+    if doel is not None and not doel.leeft:
+        doel = brein["doel"] = None
+
+    # 2. Bewegen
+    snelheid = 4.4 * wapen["snelheid"]
+    vx = vz = 0.0
+    mes = "bereik" in wapen                       # besmette bots hebben alleen een mes
+    ver = math.hypot(doel.x - bot.x, doel.z - bot.z) if doel else 0
+    if doel and not (mes and ver > 1.8):
+        dx, dz, afstand = doel.x - bot.x, doel.z - bot.z, ver or 1
+        if nu >= brein.get("zij_tot", 0):
+            brein["zij_tot"] = nu + random.uniform(0.5, 1.3)
+            brein["zij"] = random.choice((-1, 0, 1))
+        vooruit = 0.7 if afstand > wapen["vol_tot"] * 0.8 else (-0.4 if afstand < 3 else 0)
+        if potje.modus == "infected":             # overlevers lopen juist achteruit
+            vooruit = 0 if mes else (-0.8 if afstand < 9 else 0)
+        zij = brein.get("zij", 0) * 0.6
+        vx = (dx * vooruit - dz * zij) / afstand * snelheid
+        vz = (dz * vooruit + dx * zij) / afstand * snelheid
+        brein["route"] = []
+    else:
+        route = brein.get("route")
+        if (not route or doel) and nu >= brein.get("route_na", 0) and potje.route_vrij:
+            potje.route_vrij = False        # maximaal 1 route per stap (rekenwerk)
+            brein["route_na"] = nu + (0.5 if doel else 1)
+            vijanden = potje.vijanden(bot)
+            zoeklust = 0.2 if potje.modus == "infected" and not mes else 0.75
+            if doel:
+                naar = (doel.x, doel.z)
+            elif vijanden and random.random() < zoeklust:
+                v = random.choice(vijanden)
+                naar = (v.x, v.z)
+            else:
+                naar = (random.uniform(-20, 20), random.uniform(-13, 13))
+            route = brein["route"] = wereld.zoek_route((bot.x, bot.z), naar)
+        if route:
+            dx, dz = route[0][0] - bot.x, route[0][1] - bot.z
+            afstand = math.hypot(dx, dz)
+            if afstand < 0.4:
+                route.pop(0)
+            else:
+                vx, vz = dx / afstand * snelheid, dz / afstand * snelheid
+
+    stap = wereld.STAP + 0.01                     # tot deze hoogte stapt een bot gewoon op iets
+    if vx and not wereld.in_blok(bot.x + vx * dt, bot.y + stap, bot.z, 0.36, 1.2):
+        bot.x += vx * dt
+    if vz and not wereld.in_blok(bot.x, bot.y + stap, bot.z + vz * dt, 0.36, 1.2):
+        bot.z += vz * dt
+    vloer = wereld.bodem(bot.x, bot.z, bot.y)
+    bot.y = max(vloer, bot.y - 7 * dt)            # trap op, of naar beneden vallen
+    if (vx or vz) and nu > brein.get("vast", 0):
+        # Al een tijdje nauwelijks vooruit gekomen? Zoek een nieuwe route.
+        ox, oz = brein.get("plek", (99, 99))
+        if math.hypot(bot.x - ox, bot.z - oz) < 0.5:
+            brein["route"] = []
+        brein["plek"], brein["vast"] = (bot.x, bot.z), nu + 1
+
+    # 3. Draaien (kijkrichting 0 = richting -z, net als in three.js)
+    if doel:
+        doelhoogte = doel.y + doel.hoogte() * 0.72
+        wil = math.atan2(-(doel.x - bot.x), -(doel.z - bot.z))
+        wil_p = math.atan2(doelhoogte - oog[1], math.hypot(doel.x - bot.x, doel.z - bot.z))
+    elif vx or vz:
+        wil, wil_p = math.atan2(-vx, -vz), 0
+    else:
+        wil, wil_p = bot.yaw, 0
+    verschil = hoekverschil(wil, bot.yaw)
+    bot.yaw += max(-draai * dt, min(draai * dt, verschil))
+    bot.pitch += max(-draai * dt, min(draai * dt, wil_p - bot.pitch))
+    bot.vlaggen = 1 if (vx or vz) else 0
+
+    # 4. Schieten, in korte salvo's
+    munitie = bot.munitie[bot.hand]
+    if munitie[0] <= 0:
+        potje.herlaad(bot, nu)
+        munitie[1] = max(munitie[1], wapen["magazijn"])    # bots raken nooit door hun kogels heen
+    if (doel and nu - brein.get("gezien", nu) > reactie and abs(verschil) < (0.5 if mes else 0.12)
+            and (not mes or ver < 2.1) and nu >= bot.volgende_schot and not bot.herlaad_klaar and munitie[0] > 0):
+        if nu >= brein.get("salvo_tot", 0) and not mes:
+            if nu < brein.get("salvo_tot", 0) + brein.get("pauze", 0):
+                return
+            brein["salvo_tot"] = nu + random.uniform(0.25, 0.7)
+            brein["pauze"] = random.uniform(0.25, 0.6)
+        richtingen = []
+        yaw = bot.yaw + random.gauss(0, fout)
+        pitch = bot.pitch + random.gauss(0, fout * 0.7)
+        for _ in range(wapen["kogels"]):
+            s = wapen["richten"] if wapen["kogels"] > 1 else 0
+            y, p = yaw + random.gauss(0, s), pitch + random.gauss(0, s)
+            richtingen.append((-math.sin(y) * math.cos(p), math.sin(p), -math.cos(y) * math.cos(p)))
+        # niet-automatische wapens schieten bij bots iets langzamer
+        extra = 0 if wapen["auto"] else random.uniform(0.1, 0.35)
+        potje.schiet(bot, oog, richtingen, nu, nu)
+        bot.volgende_schot += extra
