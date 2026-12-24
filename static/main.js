@@ -35,10 +35,15 @@ const handZon = new THREE.DirectionalLight(0xffe6bd, 2.6); handZon.position.set(
 const hand = new THREE.Group(); handScene.add(hand);
 const flitsLamp = new THREE.PointLight(0xffb45a, 0, 9); scene.add(flitsLamp);
 
-const inst = { gevoelig: +lees("gevoelig", 1), volume: +lees("volume", 0.6), fov: +lees("fov", 80), mooi: lees("mooi", "1") === "1" };
+// Telefoon of tablet? Dan verschijnen er knoppen op het scherm. Bij een laptop met
+// aanraakscherm telt wat je het laatst gebruikte: je vinger of je muis.
+let aanraak = matchMedia("(pointer: coarse)").matches;
+const inst = { gevoelig: +lees("gevoelig", 1), volume: +lees("volume", 0.6), fov: +lees("fov", 80), mooi: lees("mooi", aanraak ? "0" : "1") === "1" };
+// Op een breed telefoonscherm zou het beeld te ver uitrekken; daarom begrenzen we de kijkhoek.
+const basisFov = () => (camera.aspect > 1.78 ? 2 * Math.atan(Math.tan(inst.fov * Math.PI / 360) * 1.78 / camera.aspect) * 180 / Math.PI : inst.fov);
 function maat() {
   const b = innerWidth, h = innerHeight;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, inst.mooi ? 1.5 : 1));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, inst.mooi ? 1.5 : aanraak ? 1.25 : 1));
   renderer.setSize(b, h, false);
   camera.aspect = handCam.aspect = b / h; camera.updateProjectionMatrix(); handCam.updateProjectionMatrix();
 }
@@ -212,7 +217,7 @@ const ontvang = {
     const [a, pan] = waar(m.p); geluid.boem(a, pan); ik.schud = Math.max(ik.schud, klem(1 - a / 16, 0, 1));
   },
   einde(m) {
-    fase = "einde"; $("midden").replaceChildren(); $("classkeuze").close();
+    fase = "einde"; laatLos(); $("midden").replaceChildren(); $("classkeuze").close();
     $("bordtitel").textContent = infected() ? (m.winnaar ? "Iedereen is besmet!" : "De overlevers winnen!") : m.winnaar < 0 ? "Gelijkspel!" : m.winnaar === mijnTeam() ? "Gewonnen!" : "Verloren...";
     tekenBord(); $("scorebord").hidden = false; $("pauze").hidden = true;
   },
@@ -309,35 +314,39 @@ const ik = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, l
 const toetsen = { muis: false, richt: false };
 
 function startPotje() {
-  inPotje = true; snaps = []; vorigeTel = -1; fase = "aftellen"; $("feed").replaceChildren();
+  inPotje = true; document.body.classList.add("potje"); snaps = []; vorigeTel = -1; fase = "aftellen"; $("feed").replaceChildren();
   toon(""); $("hud").hidden = false; $("scorebord").hidden = true; $("classkeuze").close();
   tekenStand(); poppetjesBijwerken(); pakMuis();
 }
 function stopPotje() {
-  inPotje = false; ik.leeft = false; fase = ""; document.exitPointerLock?.();
+  inPotje = duimSpel = false; document.body.classList.remove("potje"); laatLos(); ik.leeft = false; fase = ""; document.exitPointerLock?.();
   $("hud").hidden = $("pauze").hidden = $("scorebord").hidden = true;
   for (const id in poppen) { scene.remove(poppen[id].groep); } poppen = {};
   for (const id in granaatBollen) scene.remove(granaatBollen[id]); granaatBollen = {};
 }
-const vast = () => document.pointerLockElement === $("beeld");
+let duimSpel = false;      // speel je nu met aanraking (en staat het menu dus dicht)?
+const vast = () => (aanraak ? duimSpel : document.pointerLockElement === $("beeld"));
 function pakMuis() {
   geluid.start();
+  if (aanraak) { duimSpel = true; $("pauze").hidden = true; return; }
   Promise.resolve($("beeld").requestPointerLock()).catch(() => {});
   setTimeout(() => { if (inPotje && !vast() && fase !== "einde") $("pauze").hidden = false; }, 300);
 }
-$("verder").onclick = $("beeld").onclick = () => { if (inPotje && !vast()) pakMuis(); };
+$("verder").onclick = () => { if (inPotje && !vast()) { volScherm(); pakMuis(); } };
+$("beeld").onclick = () => { if (inPotje && !vast() && !aanraak) pakMuis(); };
 document.addEventListener("pointerlockchange", () => {
+  if (aanraak) return;
   for (const k in toetsen) toetsen[k] = false;
   $("pauze").hidden = vast() || !inPotje || fase === "einde"; $("verder").textContent = "Verder spelen";
 });
 addEventListener("mousemove", (e) => {
-  if (!vast() || !ik.leeft || Math.abs(e.movementX) > 500) return;
-  const g = 0.0021 * inst.gevoelig * (camera.fov / inst.fov);
+  if (aanraak || !vast() || !ik.leeft || Math.abs(e.movementX) > 500) return;
+  const g = 0.0021 * inst.gevoelig * (camera.fov / basisFov());
   ik.yaw -= e.movementX * g; ik.pitch = klem(ik.pitch - e.movementY * g, -1.5, 1.5);
   ik.zwaaiX = klem(ik.zwaaiX + e.movementX * 0.00022, -0.04, 0.04); ik.zwaaiY = klem(ik.zwaaiY + e.movementY * 0.00022, -0.04, 0.04);
 });
-addEventListener("mousedown", (e) => { if (!vast()) return; if (e.button === 0) { toetsen.muis = true; toetsen.klik = nu(); } if (e.button === 2) toetsen.richt = true; });
-addEventListener("mouseup", (e) => { if (e.button === 0) toetsen.muis = false; if (e.button === 2) toetsen.richt = false; });
+addEventListener("mousedown", (e) => { if (aanraak || !vast()) return; if (e.button === 0) { toetsen.muis = true; toetsen.klik = nu(); } if (e.button === 2) toetsen.richt = true; });
+addEventListener("mouseup", (e) => { if (aanraak) return; if (e.button === 0) toetsen.muis = false; if (e.button === 2) toetsen.richt = false; });
 addEventListener("contextmenu", (e) => { if (inPotje) e.preventDefault(); });
 addEventListener("wheel", () => { if (vast()) wissel(1 - ik.hand); }, { passive: true });
 addEventListener("keydown", (e) => {
@@ -350,10 +359,77 @@ addEventListener("keydown", (e) => {
   if (e.code === "Digit1") wissel(0);
   if (e.code === "Digit2") wissel(1);
   if (e.code === "KeyC") ik.bukt = !ik.bukt;
-  if (e.code === "KeyG" && ik.granaten > 0 && ik.leeft && fase === "bezig") { ik.granaten--; stuurStaat(); stuur({ t: "g", d: kijk(ik.yaw, ik.pitch + 0.08) }); ik.wissel = nu() + 0.25; tekenMunitie(); }
+  if (e.code === "KeyG") gooi();
 });
+function gooi() {
+  if (ik.granaten > 0 && ik.leeft && fase === "bezig") { ik.granaten--; stuurStaat(); stuur({ t: "g", d: kijk(ik.yaw, ik.pitch + 0.08) }); ik.wissel = nu() + 0.25; tekenMunitie(); }
+}
 addEventListener("keyup", (e) => { toetsen[e.code] = false; if (e.code === "Tab" && fase !== "einde") $("scorebord").hidden = true; });
-addEventListener("blur", () => { for (const k in toetsen) toetsen[k] = false; });
+addEventListener("blur", () => { for (const k in toetsen) toetsen[k] = false; laatLos(); });
+
+// ---------- spelen met je duimen ----------
+const stick = { id: null, x: 0, z: 0, ren: false };       // linkerduim: -1..1 per richting
+function laatLos() { stick.id = null; stick.x = stick.z = 0; stick.ren = false; $("stick").classList.remove("aan", "ren"); toetsen.muis = toetsen.richt = toetsen.Space = false; for (const k of document.querySelectorAll("#duim button")) k.classList.remove("aan"); }
+function zetAanraak(v) {
+  if (v === aanraak && document.body.classList.contains("aanraak") === v) return;
+  aanraak = v; document.body.classList.toggle("aanraak", v); laatLos(); maat();
+  if (inPotje) { duimSpel = false; $("pauze").hidden = fase === "einde"; }
+}
+addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") zetAanraak(true); else if (e.pointerType === "mouse") zetAanraak(false); if (aanraak && inPotje) geluid.start(); }, true);
+zetAanraak(aanraak);
+async function volScherm() {        // op iPhone bestaat dit niet; dan speel je gewoon in de browser
+  if (!aanraak || document.fullscreenElement) return;
+  try { await document.documentElement.requestFullscreen({ navigationUI: "hide" }); await screen.orientation.lock("landscape"); } catch {}
+}
+$("duim").addEventListener("pointerup", () => { if (!volScherm.klaar) { volScherm.klaar = true; volScherm(); } });
+for (const s of ["touchstart", "touchmove"]) $("duim").addEventListener(s, (e) => e.preventDefault(), { passive: false });
+document.addEventListener("gesturestart", (e) => e.preventDefault());
+
+// Volgt één vinger op een vlak of knop, ook als hij er vanaf glijdt.
+function vinger(id, neer, schuif, op) {
+  const v = $(id); let wie = null, x = 0, y = 0;
+  v.addEventListener("pointerdown", (e) => { if (wie !== null || !vast()) return; wie = e.pointerId; x = e.clientX; y = e.clientY; try { v.setPointerCapture(wie); } catch {} neer?.(e); });
+  v.addEventListener("pointermove", (e) => { if (e.pointerId !== wie) return; schuif?.(e.clientX - x, e.clientY - y, e); x = e.clientX; y = e.clientY; });
+  for (const s of ["pointerup", "pointercancel", "lostpointercapture"]) v.addEventListener(s, (e) => { if (e.pointerId === wie) { wie = null; op?.(e); } });
+}
+function veeg(dx, dy) {
+  if (!ik.leeft) return;
+  const g = 0.0056 * inst.gevoelig * (camera.fov / basisFov()) * (ik.hulp ? 0.5 : 1);
+  ik.yaw -= dx * g; ik.pitch = klem(ik.pitch - dy * g, -1.5, 1.5);
+}
+const STICK_R = 52;
+vinger("zone_loop", (e) => { stick.x0 = e.clientX; stick.y0 = e.clientY; const s = $("stick"); s.style.left = e.clientX + "px"; s.style.top = e.clientY + "px"; s.classList.add("aan"); s.firstChild.style.transform = ""; },
+  (dx, dy, e) => {
+    const x = (e.clientX - stick.x0) / STICK_R, z = (e.clientY - stick.y0) / STICK_R, l = Math.hypot(x, z), d = Math.max(1, l);
+    stick.x = l < 0.15 ? 0 : x / d; stick.z = l < 0.15 ? 0 : z / d; stick.ren = l > 1.15 && z / l < -0.7;
+    $("stick").firstChild.style.transform = `translate(${x / d * STICK_R}px,${z / d * STICK_R}px)`; $("stick").classList.toggle("ren", stick.ren);
+  },
+  () => { stick.x = stick.z = 0; stick.ren = false; $("stick").classList.remove("aan", "ren"); });
+vinger("zone_kijk", null, veeg);
+for (const id of ["k_vuur", "k_vuur2"]) vinger(id, () => { toetsen.muis = true; toetsen.klik = nu(); $(id).classList.add("aan"); }, veeg, () => { toetsen.muis = false; $(id).classList.remove("aan"); });
+vinger("k_richt", () => { toetsen.richt = !toetsen.richt; }, veeg);
+vinger("k_spring", () => { toetsen.Space = true; }, veeg, () => setTimeout(() => { toetsen.Space = false; }, 60));     // ook een heel kort tikje telt
+vinger("k_buk", () => { ik.bukt = !ik.bukt; }, veeg);
+vinger("k_herlaad", () => herlaad());
+vinger("k_wissel", () => wissel(1 - ik.hand));
+vinger("k_werp", () => gooi(), veeg);
+vinger("k_menu", null, null, () => { laatLos(); duimSpel = false; $("verder").textContent = "Verder spelen"; $("pauze").hidden = false; });
+vinger("k_stand", () => { if (fase !== "einde") { $("bordtitel").textContent = "Tussenstand"; tekenBord(); $("scorebord").hidden = false; } }, null, () => { if (fase !== "einde") $("scorebord").hidden = true; });
+// Mikhulp voor duimen: het beeld draait iets langzamer als je bijna op een zichtbare vijand mikt.
+function mikHulp() {
+  const o = [ik.x, ik.y + oogHoogte(), ik.z], k = kijk(ik.yaw, ik.pitch);
+  for (const id in poppen) {
+    const P = poppen[id]; if (P.vriend || P.val || !P.groep.visible) continue;
+    const v = [P.x - o[0], P.groep.position.y + 1.1 - o[1], P.z - o[2]], a = Math.hypot(...v), d = v.map((q) => q / a);
+    if (k[0] * d[0] + k[1] * d[1] + k[2] * d[2] > Math.cos(0.03 + 0.75 / Math.max(1, a)) && straal(o, d) >= a - 0.4) return true;
+  }
+  return false;
+}
+function tekenDuim() {
+  $("k_richt").classList.toggle("aan", toetsen.richt); $("k_buk").classList.toggle("aan", !!ik.bukt);
+  $("k_richt").hidden = !!wapen().bereik; $("k_herlaad").hidden = !!wapen().bereik; $("k_wissel").hidden = ik.wapens[0] === ik.wapens[1];
+  $("k_werp").hidden = ik.granaten <= 0; $("k_werp").textContent = `${ik.werp === "flash" ? "Flash" : "Granaat"} ${ik.granaten}`;
+}
 
 const wapen = () => config.wapens[ik.wapens[ik.hand]];
 function wissel(h) { if (!ik.leeft || h === ik.hand || ik.wapens[h] === ik.wapens[ik.hand]) return; ik.hand = h; ik.herlaad = 0; ik.wissel = nu(); stuur({ t: "w", h }); pakWapen(); tekenMunitie(); geluid.klik(); }
@@ -374,12 +450,14 @@ function botst(x, y, z, h) {
 function beweeg(dt) {
   const bevroren = fase !== "bezig";
   let vx = (toetsen.KeyD ? 1 : 0) - (toetsen.KeyA ? 1 : 0), vz = (toetsen.KeyS ? 1 : 0) - (toetsen.KeyW ? 1 : 0);
+  if (aanraak) { vx = stick.x; vz = stick.z; }
+  const duw = aanraak ? Math.min(1, Math.hypot(vx, vz)) : 1;      // zachtjes duwen is langzaam lopen
   const l = Math.hypot(vx, vz) || 1, grond = ik.opGrond;
   const h0 = ik.laag ? 1.25 : 1.8;
   ik.laag = ik.bukt || (ik.laag && botst(ik.x, ik.y + 0.01, ik.z, 1.8) !== null);
   const h = ik.laag ? 1.25 : 1.8; if (h !== h0) ik.stapY += h > h0 ? -0.55 : 0.55;
-  ik.rent = !!(toetsen.ShiftLeft && toetsen.KeyW && !ik.laag && !toetsen.richt && !toetsen.muis && !ik.herlaad && !bevroren);
-  let s = 4.9 * wapen().snelheid * (ik.laag ? 0.5 : ik.rent ? 1.42 : 1) * (1 - 0.4 * ik.richt); if (bevroren) s = 0;
+  ik.rent = !!((aanraak ? stick.ren : toetsen.ShiftLeft && toetsen.KeyW) && !ik.laag && !toetsen.richt && !toetsen.muis && !ik.herlaad && !bevroren);
+  let s = 4.9 * wapen().snelheid * (ik.laag ? 0.5 : ik.rent ? 1.42 : 1) * (1 - 0.4 * ik.richt) * duw; if (bevroren) s = 0;
   const c = Math.cos(ik.yaw), n = Math.sin(ik.yaw), wx = (vx * c + vz * n) / l * s, wz = (-vx * n + vz * c) / l * s, f = 1 - Math.exp(-(grond ? 13 : 3) * dt);
   ik.vx += (wx - ik.vx) * f; ik.vz += (wz - ik.vz) * f;
   if (toetsen.Space && grond && !bevroren) { ik.vy = 5.6; ik.opGrond = false; ik.bukt = false; }
@@ -423,7 +501,8 @@ function spreiding() {
 }
 function probeerSchiet() {
   const w = wapen(), t = nu(), m = ik.munitie[ik.hand];
-  const wil = w.auto ? toetsen.muis : toetsen.klik && t - toetsen.klik < 0.18;
+  const tik = toetsen.klik && t - toetsen.klik < 0.18;
+  const wil = w.auto ? toetsen.muis || (aanraak && tik) : tik || (aanraak && toetsen.muis);   // op je telefoon blijft vasthouden schieten
   if (!wil || fase !== "bezig" || ik.herlaad || t < ik.volgende || t < ik.wissel + 0.35) return;
   toetsen.klik = 0;
   if (m[0] <= 0 && !w.bereik) { geluid.klik(); ik.volgende = t + 0.25; herlaad(); return; }
@@ -567,7 +646,7 @@ function tekenAnderen(dt) {
 let kortTimer;
 function kortTekst(groot, klein) { ik.kortTot = nu() + 3; middenTekst(groot, klein); clearTimeout(kortTimer); kortTimer = setTimeout(() => { if (ik.leeft && fase === "bezig") $("midden").replaceChildren(); }, 3000); }
 function middenTekst(groot, klein = "") { $("midden").replaceChildren(document.createTextNode(groot)); if (klein) $("midden").append(el("small", klein)); }
-function tekenMunitie() { const m = ik.munitie[ik.hand]; $("wapennaam").textContent = wapen().naam; $("mag").textContent = wapen().bereik ? "" : m[0]; $("reserve").textContent = wapen().bereik ? "" : m[1]; $("mag").style.color = m[0] <= wapen().magazijn * 0.25 ? "#ff7a5e" : ""; $("granaten").textContent = ik.wapens[0] === "mes" ? (ik.wapens[1] === "mes" ? "" : "Toets 2: pistool") : `${ik.werp === "flash" ? "Flashbangs" : "Granaten"} (G): ${ik.granaten}`; }
+function tekenMunitie() { const m = ik.munitie[ik.hand]; $("wapennaam").textContent = wapen().naam; $("mag").textContent = wapen().bereik ? "" : m[0]; $("reserve").textContent = wapen().bereik ? "" : m[1]; $("mag").style.color = m[0] <= wapen().magazijn * 0.25 ? "#ff7a5e" : ""; $("granaten").textContent = aanraak ? "" : ik.wapens[0] === "mes" ? (ik.wapens[1] === "mes" ? "" : "Toets 2: pistool") : `${ik.werp === "flash" ? "Flashbangs" : "Granaten"} (G): ${ik.granaten}`; }
 function tekenStand() { $("s0").textContent = lobby.score[0]; $("s1").textContent = lobby.score[1]; $("stand_doel").textContent = infected() ? "Overlevers en besmetten" : `Eerste team met ${lobby.doel} kills wint`; if (!$("scorebord").hidden) tekenBord(); }
 function tekenBord() {
   $("bord").replaceChildren(...[0, 1].map((t) => {
@@ -615,10 +694,11 @@ function lus() {
     const laag = ik.leeft ? oogHoogte() + ik.stapY : 0.45; ik.camY = ik.leeft ? laag : (ik.camY ?? 1) + (laag - (ik.camY ?? 1)) * Math.min(1, dt * 6);
     camera.position.set(ik.x, ik.y + ik.camY, ik.z);
     const sch = ik.schud * 0.03; camera.rotation.set(ik.pitch + ik.terug + (Math.random() - 0.5) * sch, ik.yaw + (Math.random() - 0.5) * sch, ik.leeft ? 0 : 0.5);
-    const fov = 2 * Math.atan(Math.tan(inst.fov * Math.PI / 360) / (1 + (wapen().zoom - 1) * ik.richt)) * 180 / Math.PI + (ik.renArm || 0) * 4;
+    const fov = 2 * Math.atan(Math.tan(basisFov() * Math.PI / 360) / (1 + (wapen().zoom - 1) * ik.richt)) * 180 / Math.PI + (ik.renArm || 0) * 4;
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
     if (ik.leeft) { tekenHand(dt); hand.updateMatrixWorld(true); probeerSchiet(); if (nu() - staatTijd > 1 / 31) stuurStaat(); }
+    if (aanraak) { ik.hulp = ik.leeft && mikHulp(); tekenDuim(); }
     tekenHud(dt);
   } else {
     draai += dt * 0.04; camera.position.set(Math.cos(draai) * 25, 9.5, Math.sin(draai) * 17); camera.lookAt(0, 1.5, 0);
