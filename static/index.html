@@ -2,7 +2,7 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Call of Schiet</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='5' fill='%23f0641e'/><path d='M16 5v7M16 20v7M5 16h7M20 16h7' stroke='white' stroke-width='3'/></svg>">
 <link rel="stylesheet" href="/static/style.css">
@@ -66,14 +66,31 @@
   <div id="hp"><span id="hpgetal">100</span><div><i id="hpbalk"></i></div></div>
   <div id="wapen"><span id="wapennaam"></span><b id="mag"></b><span id="reserve"></span><small id="granaten"></small></div>
 </div>
+<!-- KNOPPEN VOOR TELEFOON EN TABLET -->
+<div id="duim">
+  <div id="zone_loop"><div id="stick"><i></i></div></div>
+  <div id="zone_kijk"></div>
+  <button id="k_vuur">Vuur</button>
+  <button id="k_vuur2">Vuur</button>
+  <button id="k_richt">Richt</button>
+  <button id="k_spring">Spring</button>
+  <button id="k_buk">Buk</button>
+  <button id="k_herlaad">Herlaad</button>
+  <button id="k_wissel">Wissel</button>
+  <button id="k_werp">Granaat</button>
+  <button id="k_menu">Menu</button>
+  <button id="k_stand">Stand</button>
+</div>
+<div id="draai"><p>Draai je telefoon</p><span>Het spel speelt liggend, met twee duimen.</span></div>
 <div id="scorebord" hidden><h2 id="bordtitel"></h2><div id="bord"></div></div>
 <div id="pauze" class="scherm" hidden>
   <section>
     <button id="verder" class="groot">Klik om te spelen</button>
+    <ul class="duimuitleg"><li>Linkerduim: lopen. Duw helemaal naar voren om te rennen.</li><li>Rechterduim: vegen om te kijken.</li><li>Vuur: vasthouden om te schieten. Je kunt ondertussen vegen om te mikken.</li><li>Richt, Buk en Wissel: één keer tikken.</li></ul>
     <dl><dt>W A S D</dt><dd>lopen</dd><dt>Muis</dt><dd>kijken en schieten</dd><dt>Rechtermuis</dt><dd>richten</dd><dt>Shift</dt><dd>rennen</dd><dt>Spatie</dt><dd>springen</dd><dt>C</dt><dd>bukken</dd><dt>R</dt><dd>herladen</dd><dt>1, 2, wiel</dt><dd>wapen wisselen</dd><dt>G</dt><dd>granaat of flashbang gooien</dd><dt>Tab</dt><dd>scorebord</dd><dt>Esc</dt><dd>dit menu</dd></dl>
   </section>
   <section>
-    <label>Muisgevoeligheid <input type="range" id="gevoelig" min="0.2" max="3" step="0.05"></label>
+    <label>Gevoeligheid (muis of vegen) <input type="range" id="gevoelig" min="0.2" max="3" step="0.05"></label>
     <label>Volume <input type="range" id="volume" min="0" max="1" step="0.05"></label>
     <label>Kijkhoek <input type="range" id="fov" min="65" max="100" step="1"></label>
     <label class="vink"><input type="checkbox" id="mooi"> Mooie schaduwen (uitzetten als het hapert)</label>

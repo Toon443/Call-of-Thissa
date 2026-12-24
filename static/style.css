@@ -24,7 +24,7 @@ input[type=range]{width:100%;accent-color:var(--oranje);height:30px}
 .vink{display:flex;gap:10px;align-items:center}
 .rij{display:flex;gap:8px}.rij button{flex:none}
 .scherm{position:fixed;inset:0;overflow:auto;scrollbar-color:#ffffff55 transparent}
-.scherm section{background:color-mix(in srgb,var(--petrol) 90%,transparent)}
+.scherm section{background:#0b3b45e6;background:color-mix(in srgb,var(--petrol) 90%,transparent)}
 
 #menu{display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 clamp(16px,3vw,48px);padding:clamp(16px,2.4vw,44px);align-items:start}
 #menu header{grid-column:2;grid-row:1;text-align:right;margin-bottom:18px}
@@ -118,7 +118,7 @@ input[type=range]{width:100%;accent-color:var(--oranje);height:30px}
 #bord caption{font:800 26px/46px Stencil,Impact,sans-serif;background:var(--blauw)}#bord table:last-child caption{background:#d9530f}
 #bord td,#bord th{padding:7px 10px;text-align:right;border-bottom:1px solid var(--lijn)}#bord td:first-child,#bord th:first-child{text-align:left}
 #bord tr.ik{background:#ffffff26;font-weight:700}
-#pauze{background:#07282f8c;display:grid;grid-template-columns:minmax(0,400px) minmax(0,400px);gap:0;place-content:center;padding:20px}
+#pauze{background:#07282f8c;display:grid;grid-template-columns:minmax(0,400px) minmax(0,400px);gap:0;place-content:safe center;padding:20px}
 #pauze section{padding:28px;display:grid;gap:14px;align-content:start}
 #pauze dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:8px 0 0}#pauze dt{font-weight:700}#pauze dd{margin:0}
 dialog{border:0;background:var(--petrol);color:var(--wit);width:min(1080px,95vw);padding:26px;border-radius:0}
@@ -136,3 +136,48 @@ dialog::backdrop{background:#07282fb0}#classtip{margin-bottom:14px}
 #lobby.infected #teams{grid-template-columns:1fr}#lobby.infected .team.oranje{display:none}
 #lobby.infected .team.blauw{background:#3f7526}#lobby.infected #team0{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}
 @media(max-height:800px) and (min-width:761px){#lobby{gap:8px;padding-block:10px}#lobby h1{font-size:38px}.uitnodigen{padding:10px 24px}.uitnodigen strong{font-size:50px}#lobby .knoppen{padding:8px 24px}.opties{padding:10px 24px}}
+
+/* ---------- telefoon en tablet ---------- */
+html{-webkit-text-size-adjust:100%;-webkit-touch-callout:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+input{-webkit-user-select:text}
+#beeld{touch-action:none}
+button{touch-action:manipulation}
+#duim,#draai,.duimuitleg{display:none}
+.aanraak.potje #duim{display:block;position:fixed;inset:0;touch-action:none}
+.aanraak .duimuitleg{display:grid;gap:6px;margin:0;padding-left:20px}.aanraak #pauze dl{display:none}
+#zone_loop,#zone_kijk{position:absolute;top:0;bottom:0;touch-action:none}
+#zone_loop{left:0;width:42%}#zone_kijk{right:0;width:58%}
+#stick{position:fixed;width:120px;height:120px;margin:-60px;border:3px solid #ffffff73;border-radius:50%;background:#07282f45;left:calc(100px + env(safe-area-inset-left));top:calc(100% - 100px);opacity:.55;pointer-events:none}
+#stick.aan{opacity:1}#stick.ren{border-color:var(--oranje)}
+#stick i{position:absolute;left:31px;top:31px;width:52px;height:52px;border-radius:50%;background:#ffffffb8}
+#duim button{position:absolute;width:60px;height:60px;min-height:0;padding:0;border-radius:50%;border:2px solid #ffffff80;background:#07282f80;font-size:13px;line-height:1.05;touch-action:none;right:calc(var(--r) + env(safe-area-inset-right));bottom:calc(var(--b) + env(safe-area-inset-bottom))}
+#duim button.aan{background:var(--oranje);border-color:#fff}
+#duim #k_vuur{--r:26px;--b:58px;width:88px;height:88px;font-size:17px;background:#f0641eb8}
+#duim #k_vuur.aan,#duim #k_vuur2.aan{background:#ff8b4e}
+#duim #k_vuur2{right:auto;left:calc(20px + env(safe-area-inset-left));bottom:auto;top:calc(50% - 40px);background:#f0641e80}
+#k_richt{--r:22px;--b:158px}#k_spring{--r:128px;--b:26px}#k_buk{--r:200px;--b:14px}#k_herlaad{--r:126px;--b:98px}#k_wissel{--r:96px;--b:168px}#k_werp{--r:198px;--b:84px}
+#duim #k_menu,#duim #k_stand{bottom:auto;top:12px;width:58px;height:44px;border-radius:4px}
+#k_menu{--r:12px}#k_stand{--r:76px}
+.aanraak #hp{left:50%;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-100%);width:120px}.aanraak #hp span{font-size:28px}.aanraak #hp div{height:6px;margin-top:3px}
+.aanraak #wapen{right:auto;left:calc(50% + 14px);bottom:calc(8px + env(safe-area-inset-bottom));text-align:left}.aanraak #wapennaam{font-size:14px;line-height:1}.aanraak #mag{font-size:34px}.aanraak #reserve{font-size:17px;margin-left:6px}
+.aanraak #kaart{width:112px;height:112px;left:calc(10px + env(safe-area-inset-left));top:10px;border-width:2px}
+.aanraak #stand{top:8px;grid-template-columns:54px 70px 54px}.aanraak #stand b{font-size:26px;line-height:34px}.aanraak #stand span{font-size:17px;line-height:34px}.aanraak #stand small{font-size:12px;margin-top:2px}
+.aanraak #feed{top:64px;right:calc(12px + env(safe-area-inset-right));gap:3px}.aanraak #feed div{font-size:12px;padding:2px 8px}
+.aanraak #feed div:nth-last-child(n+4){display:none}
+.aanraak #midden{top:24%}.aanraak #midden small{font-size:16px;margin-top:4px}
+.aanraak #scorebord{padding:12px 16px;max-height:96vh}.aanraak #scorebord h2{font-size:30px;margin-bottom:6px}
+.aanraak #bord table{font-size:14px}.aanraak #bord td,.aanraak #bord th{padding:3px 8px}.aanraak #bord caption{font-size:19px;line-height:30px}
+#draai{position:fixed;inset:0;background:var(--petrol);z-index:7;place-content:center;text-align:center;padding:24px}
+#draai p{font:800 44px/1 Stencil,Impact,sans-serif;margin-bottom:10px}
+@media(orientation:portrait){.aanraak.potje #draai{display:grid}}
+/* liggende telefoon: menu's compacter */
+@media(max-height:500px) and (min-width:600px){
+#menu{grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:0 14px;padding:10px max(10px,env(safe-area-inset-right)) 10px max(10px,env(safe-area-inset-left))}
+#menu header{margin-bottom:8px}#menu h1{font-size:34px!important}#menu header p{display:none}.spelen,.uitrusting{padding:14px}
+.wapens{grid-template-columns:repeat(4,minmax(0,1fr))}.extra{grid-template-columns:1fr}.extra>div:first-child>div{grid-template-columns:1fr 1fr}.wapens .kaart>span{display:none}.kaart{padding:6px 8px}.balk{grid-template-columns:52px 1fr;font-size:12px}
+.tabs button{padding:5px 6px;font-size:14px}
+#pauze{padding:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#pauze section{padding:14px;gap:8px;font-size:15px}
+dialog{padding:14px}
+}
+@media(max-width:760px){.opties{grid-template-columns:1fr 1fr;padding:14px}.uitnodigen{gap:12px;padding:14px}#lobby .knoppen{padding:12px 14px}.team li{display:block;font-size:16px}.team li span{display:block;font-size:13px}#menu{padding-top:max(16px,env(safe-area-inset-top))}.extra{grid-template-columns:1fr}.wapens{grid-template-columns:1fr 1fr}}
+.aanraak #lobby .knoppen{position:sticky;bottom:0;background:var(--petrol);padding-bottom:max(12px,env(safe-area-inset-bottom))}

@@ -29,6 +29,9 @@ R herladen, 1/2 wapen wisselen, G granaat of flashbang, Tab scorebord, Esc menu.
 Kies in het menu een hoofdwapen, een pistool, een granaat of flashbang en een skin.
 Helm, schouders en rugzak houden altijd de teamkleur, zodat je ziet wie bij wie hoort.
 
+Op een telefoon of tablet verschijnen er knoppen op het scherm. Houd je telefoon liggend: links lopen,
+rechts vegen om te kijken. Een `Menu`-knop rechtsboven opent de instellingen.
+
 ## Zelf aanpassen
 - `wapens.json`: alle wapens, werpwapens en skins (schade, tempo, magazijn, kleuren). Een makkelijke plek om te beginnen.
 - `spel.py`: de spelregels. Bovenaan staan getallen zoals `LEVEN` en `RESPAWN`.
