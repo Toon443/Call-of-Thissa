@@ -221,3 +221,19 @@ dialog{padding:14px}
 .aanraak.prop:not(.pad) #wapen{display:none}
 .aanraak.prop #hp{left:calc(10px + env(safe-area-inset-left));bottom:auto;top:128px;transform:none;width:112px}
 .prop #hp{width:104px}
+
+/* ---------- kill streaks ---------- */
+#kaart.uav{border-color:var(--oranje)}
+#streaks{position:absolute;left:22px;top:226px;display:grid;gap:3px;width:196px;font-weight:700;font-size:15px}
+#streaks[hidden]{display:none}
+#streaks div{display:flex;gap:8px;padding:2px 8px;background:#07282f99;color:#d3e2e0}#streaks b{min-width:26px}
+#streaks .klaar{background:var(--oranje);color:#fff}#streaks .op{opacity:.5}
+@media(max-height:520px){#streaks{left:226px;top:112px;width:auto}}
+#dronetekst{position:absolute;left:0;right:0;bottom:12%;text-align:center;font:800 30px/1 Stencil,Impact,sans-serif;text-shadow:0 1px 6px #000}
+.drone #wapen{display:none}.drone #kruis{opacity:1!important}
+.droneuitleg summary{cursor:pointer;font-weight:700}
+#k_drone{--r:170px;--b:160px}#k_werper{--r:244px;--b:150px}
+#duim :is(#k_drone,#k_werper){background:#f0641eb8}
+.prop #duim :is(#k_drone,#k_werper),.drone #duim :is(#k_vuur2,#k_richt,#k_herlaad,#k_wissel,#k_werp,#k_drone,#k_werper){display:none}
+.aanraak #streaks{left:calc(130px + env(safe-area-inset-left));top:10px;width:auto;gap:2px;font-size:11px}.aanraak #streaks div{gap:4px;padding:1px 6px}.aanraak #streaks b{min-width:20px}
+.aanraak #dronetekst{font-size:20px;bottom:18%}

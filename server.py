@@ -141,6 +141,10 @@ def verwerk(s, m):
         lobby.wissel(s, m.get("h"))
     elif soort == "g":
         lobby.gooi(s, m, nu)
+    elif soort == "drone":
+        lobby.start_drone(s, nu)
+    elif soort == "d":
+        lobby.vlieg(s, m, nu)
 
     # Alleen voor props in Prophunt
     elif soort == "prop":

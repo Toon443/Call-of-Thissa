@@ -50,7 +50,7 @@ const SCHOT = {   // filter, duur, toon, hardheid
   reiger: [3000, 0.4, 100, 0.75], uil: [1100, 0.16, 180, 0.3], adelaar: [2000, 0.8, 65, 1.1],
   stier: [2300, 0.2, 100, 0.55], zwijn: [3300, 0.14, 135, 0.48], walrus: [2000, 0.27, 85, 0.65],
   spin: [6200, 0.09, 260, 0.32], hamer: [3400, 0.26, 130, 0.65],
-  mes: [1600, 0.16, 0, 0.35],
+  mes: [1600, 0.16, 0, 0.35], werper: [900, 0.22, 170, 0.7],
   p9: [5600, 0.12, 240, 0.4], klap: [3000, 0.3, 120, 0.7],
 };
 export function schot(wapen, afstand = 0, pan = 0) {
@@ -62,6 +62,8 @@ export const flash = (afstand, pan) => knal(1 / (1 + afstand * 0.05), pan, 6500,
 export const fluit = (duur) => piep(3400, duur, 0.12, "sine", 3300);
 export const raak = (hoofd) => piep(hoofd ? 1900 : 1200, 0.06, 0.25, "triangle", hoofd ? 1500 : 900);
 export const besmet = () => { piep(140, 0.9, 0.35, "sawtooth", 70); piep(210, 0.9, 0.2, "sawtooth", 95); };
+export const streak = () => [523, 659, 784, 1047].forEach((hz, i) => piep(hz, 0.16, 0.22, "triangle", hz, 0, i * 0.08));
+export const zoem = (afstand, pan) => piep(185, 0.16, 0.14 / (1 + afstand * 0.12), "sawtooth", 195, pan);      // propellers van een drone
 export const kill = () => { piep(660, 0.12, 0.25, "triangle"); piep(990, 0.2, 0.25, "triangle", 990, 0, 0.09); };
 export const au = () => knal(0.4, 0, 700, 0.15, 90);
 export const klik = () => knal(0.2, 0, 3500, 0.04, 0, "bandpass");

@@ -403,6 +403,11 @@ export function maakWapen(id) {
   } else if (id === "hamer") {
     D(0.044, 0.06, 0.26, 0, 0.022, -0.06, chroom); D(0.04, 0.032, 0.2, 0, -0.022, -0.05, grijs); magazijn = D(0.04, 0.13, 0.058, 0, -0.085, 0.045, zwart, -0.2); C(0.013, 0.03, 0, 0.026, -0.2, zwart); for (let i = 0; i < 4; i++) D(0.046, 0.04, 0.005, 0, 0.025, 0.02 + i * 0.012, grijs);
     D(0.006, 0.014, 0.01, 0, 0.058, -0.17, rood); for (const x of [-0.012, 0.012]) D(0.009, 0.014, 0.01, x, 0.058, 0.05, zwart); D(0.01, 0.03, 0.05, 0, -0.05, -0.03, zwart); vizier = 0.074; mond = -0.22;
+  } else if (id === "werper") {
+    D(0.055, 0.08, 0.3, 0, 0, 0.02, groen); C(0.04, 0.34, 0, 0.012, -0.36, zwart); C(0.046, 0.03, 0, 0.012, -0.53, grijs); D(0.05, 0.035, 0.2, 0, -0.045, -0.32, groen);
+    magazijn = C(0.075, 0.15, 0, -0.005, -0.11, grijs); for (let i = 0; i < 6; i++) C(0.02, 0.156, Math.cos(i * 1.047) * 0.05, Math.sin(i * 1.047) * 0.05 - 0.005, -0.11, zwart);
+    D(0.038, 0.12, 0.05, 0, -0.095, 0.11, zwart, -0.3); D(0.03, 0.04, 0.16, 0, 0, 0.24, grijs); D(0.05, 0.12, 0.05, 0, -0.02, 0.34, zwart);
+    D(0.036, 0.03, 0.05, 0, 0.055, 0.04, zwart); R(0.027, 0, 0.115, 0.04); g.userData.stip = [0, 0.115, 0.04]; vizier = 0.115; mond = -0.55;
   } else if (id === "mes") {
     const lem = D(0.007, 0.036, 0.19, 0, 0.01, -0.15, chroom); D(0.007, 0.024, 0.04, 0, 0.004, -0.262, chroom, 0.35); D(0.003, 0.012, 0.15, 0.003, 0.016, -0.15, grijs); D(0.02, 0.06, 0.012, 0, 0.006, -0.05, zwart);
     magazijn = D(0.026, 0.034, 0.12, 0, 0, 0.012, groen); lem.castShadow = true; vizier = 0.1; mond = -0.27;
@@ -416,6 +421,18 @@ export function maakWapen(id) {
   if (g.userData.stip) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff3418, toneMapped: false })); s.position.set(...g.userData.stip); g.add(s); }
   Object.assign(g.userData, { mond, vizier, magazijn, magY: magazijn.position.y });
   return g;
+}
+
+// ---------- drone ----------
+export function maakDrone(team) {
+  const g = new THREE.Group(), kleur = M(TEAMKLEUR[team], 0.2, 0.5), rotors = [];
+  const D = (b, h, d, x, y, z, m) => { const k = new THREE.Mesh(new THREE.BoxGeometry(b, h, d), m); k.position.set(x, y, z); k.castShadow = true; g.add(k); return k; };
+  D(0.2, 0.09, 0.3, 0, 0, 0, zwart); D(0.14, 0.04, 0.2, 0, 0.06, 0, kleur); D(0.08, 0.07, 0.06, 0, -0.03, -0.17, lens); D(0.09, 0.08, 0.16, 0, -0.08, 0.02, rood);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    D(0.26, 0.025, 0.03, x * 0.17, 0.02, z * 0.17, grijs).rotation.y = -x * z * Math.PI / 4;
+    const r = D(0.26, 0.008, 0.025, x * 0.26, 0.07, z * 0.26, grijs); r.rotation.y = x + z; rotors.push(r);
+  }
+  g.userData.rotors = rotors; return g;
 }
 
 // ---------- skins ----------

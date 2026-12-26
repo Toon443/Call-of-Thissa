@@ -17,7 +17,9 @@ Werkt dubbelklikken niet? Typ dan in een terminal in deze map:
 
 ## Spelmodi
 De host kiest in de lobby de spelmodus, de map, de speeltijd, het aantal kills om te winnen en de bots.
-- **Team Deathmatch**: het eerste team met genoeg kills wint.
+- **Team Deathmatch**: het eerste team met genoeg kills wint. Met kills achter elkaar, zonder dood te gaan, verdien je:
+  3 kills een UAV (20 seconden iedereen op de minimap), 4 kills een drone die je bestuurt en laat ontploffen,
+  5 kills een granaatwerper met 6 granaten. Ga je dood, dan begin je weer bij nul.
 - **Infected**: iedereen begint als overlever en na 8 seconden wordt iemand besmet. Besmetten hebben een mes
   en zijn sneller. Wie wordt uitgeschakeld, wordt ook besmet. Haalt een overlever de eindtijd, dan winnen de overlevers.
 - **Prophunt**: één team verandert in voorwerpen (props) en krijgt 45 seconden om zich te verstoppen. De hunters zoeken
@@ -30,6 +32,8 @@ Haven, Bouwplaats, Boerderij, Supermarkt en Dorp (drie keer zo groot). Elke map 
 ## Besturing
 WASD lopen, muis kijken en schieten, rechtermuis richten, Shift rennen, spatie springen, C bukken,
 R herladen, 1/2 wapen wisselen, G granaat of flashbang, Tab scorebord, Esc menu.
+
+4 drone starten en 5 granaatwerper pakken, als je ze verdiend hebt. Zijn al je kogels op, dan krijg je een mes.
 
 Als prop: muiswiel of 1 t/m 0 prop kiezen, E veranderen, Q of rechtermuis vastzetten, F fluiten, G flashbang.
 
@@ -45,10 +49,11 @@ Koppel je PS4- of PS5-controller via bluetooth met je telefoon of computer en dr
 Linkerstick lopen, L3 rennen, rechterstick kijken, R2 schieten, L2 richten, kruis springen, rondje bukken,
 vierkant herladen, driehoek wapen wisselen, R1 of L1 granaat, pijl omhoog scorebord, Options menu.
 In de menu's kies je met de pijltjes en kruis. Met L1 en R1 blader je door de wapensoorten.
+Pijl links start je drone, pijl rechts pakt je granaatwerper.
 Als prop: pijl links en rechts prop kiezen, driehoek veranderen, L2 vastzetten, R2 fluiten, R1 flashbang.
 
 ## Zelf aanpassen
-- `wapens.json`: alle wapens, werpwapens en skins (schade, tempo, magazijn, kleuren). Een makkelijke plek om te beginnen.
+- `wapens.json`: alle wapens, werpwapens en skins (schade, tempo, magazijn, kleuren) en de kill streaks. Een makkelijke plek om te beginnen.
 - `spel.py`: de spelregels. Bovenaan staan getallen zoals `LEVEN`, `VERSTOPTIJD` en `PROP_WISSELS`.
 - `kaarten.py`: de maps, elk een lijst met blokken en props.
 - `props.json`: naam en maat van alle props. Hoe ze eruitzien staat in `static/props.js`.

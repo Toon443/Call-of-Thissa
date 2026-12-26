@@ -21,11 +21,18 @@
     "klap": {"naam": "Klapper", "groep": "pistool", "tekst": "Zes harde klappen", "schade": 52, "hoofd": 1.95, "rpm": 150, "magazijn": 6, "reserve": 30, "herladen": 2.2, "spreiding": 0.026, "richten": 0.003, "terugslag": 0.045, "kogels": 1, "auto": false, "vol_tot": 20, "min_schade": 0.7, "zoom": 1.25, "snelheid": 1.08},
     "spin": {"naam": "Spin", "groep": "pistool", "tekst": "Volautomatisch pistool", "schade": 16, "hoofd": 1.4, "rpm": 900, "magazijn": 20, "reserve": 100, "herladen": 1.6, "spreiding": 0.034, "richten": 0.014, "terugslag": 0.012, "kogels": 1, "auto": true, "vol_tot": 9, "min_schade": 0.5, "zoom": 1.1, "snelheid": 1.12},
     "hamer": {"naam": "Hamer", "groep": "pistool", "tekst": "Zwaar pistool met veel kracht", "schade": 42, "hoofd": 1.7, "rpm": 210, "magazijn": 7, "reserve": 35, "herladen": 1.7, "spreiding": 0.024, "richten": 0.004, "terugslag": 0.034, "kogels": 1, "auto": false, "vol_tot": 18, "min_schade": 0.65, "zoom": 1.25, "snelheid": 1.05},
-    "mes": {"naam": "Mes", "groep": "mes", "tekst": "Alleen voor besmetten in Infected", "bereik": 2.4, "schade": 100, "hoofd": 1.0, "rpm": 85, "magazijn": 1, "reserve": 0, "herladen": 1, "spreiding": 0.2, "richten": 0.2, "terugslag": 0, "kogels": 5, "auto": true, "vol_tot": 3, "min_schade": 1.0, "zoom": 1.0, "snelheid": 1.3}
+    "mes": {"naam": "Mes", "groep": "mes", "tekst": "Voor besmetten, en als je kogels op zijn", "bereik": 2.4, "schade": 100, "hoofd": 1.0, "rpm": 85, "magazijn": 1, "reserve": 0, "herladen": 1, "spreiding": 0.2, "richten": 0.2, "terugslag": 0, "kogels": 5, "auto": true, "vol_tot": 3, "min_schade": 1.0, "zoom": 1.0, "snelheid": 1.3},
+    "werper": {"naam": "Granaatwerper", "groep": "streak", "tekst": "Beloning voor je kill streak: zes granaten", "schade": 130, "hoofd": 1.0, "rpm": 70, "magazijn": 6, "reserve": 0, "herladen": 1, "spreiding": 0.012, "richten": 0.002, "terugslag": 0.04, "kogels": 1, "auto": false, "vol_tot": 90, "min_schade": 1.0, "zoom": 1.2, "snelheid": 0.95}
   },
   "werpwapens": {
     "granaat": {"naam": "Granaat", "tekst": "Ontploft na 2 seconden", "aantal": 2, "tijd": 2.2},
     "flash": {"naam": "Flashbang", "tekst": "Verblindt vijanden even", "aantal": 2, "tijd": 1.5}
+  },
+  "streak_modi": ["tdm"],
+  "streaks": {
+    "uav": {"naam": "UAV", "kills": 3, "duur": 20},
+    "drone": {"naam": "Drone", "kills": 4, "duur": 20},
+    "werper": {"naam": "Granaatwerper", "kills": 5}
   },
   "skins": {
     "woestijn": {"naam": "Woestijn", "kleuren": ["#c2a878", "#a5855a", "#86673f", "#dccaa2"], "vest": "#6b5636", "patroon": "vlekken"},
