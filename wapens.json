@@ -32,7 +32,9 @@
   },
   "werpwapens": {
     "granaat": {"naam": "Granaat", "tekst": "Ontploft na 2 seconden", "aantal": 2, "tijd": 2.2},
-    "flash": {"naam": "Flashbang", "tekst": "Verblindt vijanden even", "aantal": 2, "tijd": 1.5}
+    "flash": {"naam": "Flashbang", "tekst": "Verblindt vijanden even", "aantal": 2, "tijd": 1.5},
+    "claymore": {"naam": "Claymore", "tekst": "Mijn op de grond, knalt als een vijand ervoor langs loopt", "aantal": 1},
+    "rook": {"naam": "Rookgranaat", "tekst": "Rookwolk van 12 seconden, niemand kijkt erdoorheen", "aantal": 1, "tijd": 1.4, "straal": 4.5, "duur": 12}
   },
   "opzet_modi": ["tdm", "infected", "prophunt"],
   "max_opzet": 2,
@@ -51,7 +53,7 @@
   "perk_modi": ["tdm", "infected"],
   "perks": {
     "handen": {"naam": "Snelle handen", "tekst": "Je herlaadt 40% sneller", "herladen": 0.6},
-    "extra": {"naam": "Extra granaat", "tekst": "Eén granaat of flashbang erbij", "granaten": 1},
+    "extra": {"naam": "Extra granaat", "tekst": "Eén extra van je werpwapen", "granaten": 1},
     "bomvest": {"naam": "Bomvest", "tekst": "De helft minder schade van explosies", "explosie": 0.5},
     "zonnebril": {"naam": "Zonnebril", "tekst": "Flashbangs doen je niks", "flash_vrij": true}
   },
@@ -61,6 +63,23 @@
     "uav": {"naam": "UAV", "kills": 3, "duur": 20},
     "drone": {"naam": "Drone", "kills": 4, "duur": 20},
     "werper": {"naam": "Granaatwerper", "kills": 5}
+  },
+  "zombies": {
+    "goud": 500, "pistool": "p9", "kist": 950,
+    "schade": {"p9": 0.8, "pistool": 3.0, "assault": 3.8, "smg": 4.2, "shotgun": 6.0, "sniper": 5.0, "lmg": 4.6},
+    "hoofd": {"pistool": 3.5, "assault": 4.0, "smg": 4.0, "shotgun": 1.2, "sniper": 5.0, "lmg": 3.0},
+    "perks": {
+      "stier": {"naam": "Stierenbloed", "tekst": "Twee keer zoveel levens", "prijs": 2500, "kleur": "#d8361f", "levens": 2},
+      "vlug": {"naam": "Vlugge vingers", "tekst": "Je herlaadt twee keer zo snel", "prijs": 3000, "kleur": "#35a853", "herladen": 0.5},
+      "adem": {"naam": "Tweede adem", "tekst": "Alleen: jezelf weer op de been helpen. Samen: anderen sneller helpen", "prijs": 1500, "prijs_alleen": 500, "kleur": "#3aa0e8", "helpen": 0.5},
+      "dubbel": {"naam": "Dubbelschot", "tekst": "Elke kogel telt als twee kogels", "prijs": 2000, "kleur": "#f0a51e", "kogels": 2}
+    },
+    "bonussen": {
+      "kogels": {"naam": "Volle kogels", "kleur": "#4fd06a"},
+      "klap": {"naam": "Eén klap", "kleur": "#f2f2e6", "duur": 30},
+      "goud": {"naam": "Dubbel goud", "kleur": "#ffd23c", "duur": 30},
+      "knal": {"naam": "Grote knal", "kleur": "#ff6a2a"}
+    }
   },
   "skins": {
     "woestijn": {"naam": "Woestijn", "kleuren": ["#c2a878", "#a5855a", "#86673f", "#dccaa2"], "vest": "#6b5636", "patroon": "vlekken"},

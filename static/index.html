@@ -12,7 +12,7 @@
 
 <!-- HOOFDMENU -->
 <main id="menu" class="scherm">
-  <header><h1>Call of <br>Schiet</h1><p>Team Deathmatch, Gun Game, Infected en Prophunt op acht maps</p></header>
+  <header><h1>Call of <br>Schiet</h1><p>Team Deathmatch, Gun Game, Infected, Prophunt en Zombies op tien maps</p></header>
   <section class="spelen">
     <label for="naam">Jouw naam</label>
     <input id="naam" maxlength="14" autocomplete="off" placeholder="Typ je naam">
@@ -42,12 +42,12 @@
   </section>
   <section class="opties">
     <h2>Instellingen <small id="wiemag"></small></h2>
-    <label>Spelmodus <select id="o_modus"><option value="tdm">Team Deathmatch</option><option value="gungame">Gun Game</option><option value="infected">Infected</option><option value="prophunt">Prophunt</option></select></label>
+    <label>Spelmodus <select id="o_modus"><option value="tdm">Team Deathmatch</option><option value="gungame">Gun Game</option><option value="infected">Infected</option><option value="prophunt">Prophunt</option><option value="zombies">Zombies</option></select></label>
     <label>Map <select id="o_kaart"></select></label>
     <label id="l_rondes">Aantal rondes <select id="o_rondes"><option value="2">2 rondes</option><option value="4">4 rondes</option><option value="6">6 rondes</option></select></label>
-    <label><span id="t_minuten">Speeltijd</span> <select id="o_minuten"><option value="2">2 minuten</option><option value="3">3 minuten</option><option value="5">5 minuten</option><option value="8">8 minuten</option><option value="10">10 minuten</option><option value="15">15 minuten</option><option value="20">20 minuten</option></select></label>
+    <label id="l_minuten"><span id="t_minuten">Speeltijd</span> <select id="o_minuten"><option value="2">2 minuten</option><option value="3">3 minuten</option><option value="5">5 minuten</option><option value="8">8 minuten</option><option value="10">10 minuten</option><option value="15">15 minuten</option><option value="20">20 minuten</option></select></label>
     <label id="l_doel">Punten om te winnen <select id="o_doel"><option value="10">10 kills</option><option value="20">20 kills</option><option value="30">30 kills</option><option value="40">40 kills</option><option value="50">50 kills</option><option value="75">75 kills</option><option value="100">100 kills</option></select></label>
-    <label>Niveau van bots <select id="o_niveau"><option>makkelijk</option><option>normaal</option><option>moeilijk</option></select></label>
+    <label id="l_niveau">Niveau van bots <select id="o_niveau"><option>makkelijk</option><option>normaal</option><option>moeilijk</option></select></label>
     <p id="modusuitleg"></p>
     <p id="kaartuitleg"></p>
   </section>
@@ -71,6 +71,15 @@
   <div id="hp"><span id="hpgetal">100</span><div><i id="hpbalk"></i></div></div>
   <div id="wapen"><span id="wapennaam"></span><b id="mag"></b><span id="reserve"></span><small id="granaten"></small><small id="perk"></small></div>
 </div>
+<!-- ZOMBIES -->
+<div id="zhud" hidden>
+  <div id="zronde"><b id="zrondenr"></b><span id="zrest"></span></div>
+  <div id="zactief"></div>
+  <div id="zspelers"></div>
+  <div id="zperks"></div>
+  <div id="zgoud"><b id="zgoudnu">0</b><span>goud</span><i id="zplus"></i></div>
+  <div id="zaanbod" hidden><p id="zaanbodtekst"></p><div id="zbalk"><i></i></div></div>
+</div>
 <div id="props" hidden><p id="propnaam"></p><div id="propkeuze"></div></div>
 <!-- KNOPPEN VOOR TELEFOON EN TABLET -->
 <div id="duim">
@@ -85,11 +94,13 @@
   <button id="k_herlaad">Herlaad</button>
   <button id="k_wissel">Wissel</button>
   <button id="k_werp">Granaat</button>
+  <button id="k_uav">UAV</button>
   <button id="k_drone">Drone</button>
   <button id="k_werper">Werper</button>
   <button id="k_vast">Zet vast</button>
   <button id="k_fluit">Fluit</button>
   <button id="k_verander">Verander</button>
+  <button id="k_gebruik" hidden>Koop</button>
   <button id="k_menu">Menu</button>
   <button id="k_stand">Stand</button>
 </div>
@@ -100,10 +111,11 @@
     <button id="verder" class="groot">Klik om te spelen</button>
     <ul class="duimuitleg"><li>Linkerduim: lopen. Duw helemaal naar voren om te rennen.</li><li>Rechterduim: vegen om te kijken.</li><li>Vuur: vasthouden om te schieten. Je kunt ondertussen vegen om te mikken.</li><li>Richt, Buk en Wissel: één keer tikken.</li><li>Met een sniper: tik op 2x als je richt om verder in te zoomen.</li></ul>
     <details class="propuitleg"><summary>Besturing als prop (Prophunt)</summary><dl class="pt"><dt>Muiswiel of 1 t/m 0</dt><dd>prop kiezen</dd><dt>E</dt><dd>veranderen (3 keer)</dd><dt>Q of rechtermuis</dt><dd>vastzetten en loslaten</dd><dt>F</dt><dd>fluiten</dd><dt>G</dt><dd>flashbang gooien</dd></dl><dl class="pp"><dt>Pijl links en rechts</dt><dd>prop kiezen</dd><dt>Driehoek</dt><dd>veranderen (3 keer)</dd><dt>L2</dt><dd>vastzetten en loslaten</dd><dt>R2</dt><dd>fluiten</dd><dt>R1 of L1</dt><dd>flashbang gooien</dd></dl><p class="pd">Tik onderin op een prop en dan op Verander. Met Zet vast blijft je prop stil staan terwijl je rondkijkt. Met Fluit lok je de hunters.</p></details>
+    <details class="zombieuitleg"><summary>Zombies: kopen, dichttimmeren en helpen</summary><p>Loop naar een deur, een wapen aan de muur, een perk-automaat of de mystery box. Kopen doe je met F, met de knop op je telefoon of door vierkant vast te houden. Houd dezelfde knop vast om een raam dicht te timmeren of een teamgenoot op te laten staan.</p></details>
     <details class="droneuitleg"><summary>Drone besturen (Team Deathmatch)</summary><p>Vlieg met lopen en kijken. Omhoog en omlaag gaat met springen en bukken. Hij ontploft als je ergens tegenaan vliegt of op schieten drukt. Pas op: je eigen poppetje staat ondertussen stil.</p></details>
     <p class="padtip">Liever een controller? Koppel hem via bluetooth en druk op een knop.</p>
-    <dl class="paduitleg"><dt>Linkerstick</dt><dd>lopen</dd><dt>L3 (stick indrukken)</dt><dd>rennen</dd><dt>Rechterstick</dt><dd>kijken</dd><dt>R2</dt><dd>schieten</dd><dt>L2</dt><dd>richten</dd><dt>L3 tijdens richten</dt><dd>sniper: 1x of 2x zoom</dd><dt>Kruis</dt><dd>springen</dd><dt>Rondje</dt><dd>bukken</dd><dt>Vierkant</dt><dd>herladen</dd><dt>Driehoek</dt><dd>wapen wisselen</dd><dt>R1 of L1</dt><dd>granaat of flashbang</dd><dt>Pijl links</dt><dd>drone starten (4 kills)</dd><dt>Pijl rechts</dt><dd>granaatwerper (5 kills)</dd><dt>Pijl omhoog</dt><dd>scorebord</dd><dt>Options</dt><dd>dit menu</dd></dl>
-    <dl><dt>W A S D</dt><dd>lopen</dd><dt>Muis</dt><dd>kijken en schieten</dd><dt>Rechtermuis</dt><dd>richten</dd><dt>Wiel of E</dt><dd>sniper: 1x of 2x zoom, tijdens richten</dd><dt>Shift</dt><dd>rennen</dd><dt>Spatie</dt><dd>springen</dd><dt>C</dt><dd>bukken</dd><dt>R</dt><dd>herladen</dd><dt>1, 2, wiel</dt><dd>wapen wisselen</dd><dt>G</dt><dd>granaat of flashbang gooien</dd><dt>4 en 5</dt><dd>drone en granaatwerper, na 4 en 5 kills</dd><dt>Tab</dt><dd>scorebord</dd><dt>Esc</dt><dd>dit menu</dd></dl>
+    <dl class="paduitleg"><dt>Linkerstick</dt><dd>lopen</dd><dt>L3 (stick indrukken)</dt><dd>rennen</dd><dt>Rechterstick</dt><dd>kijken</dd><dt>R2</dt><dd>schieten</dd><dt>L2</dt><dd>richten</dd><dt>L3 tijdens richten</dt><dd>sniper: 1x of 2x zoom</dd><dt>Kruis</dt><dd>springen</dd><dt>Rondje</dt><dd>bukken</dd><dt>Vierkant</dt><dd>herladen</dd><dt>Driehoek</dt><dd>wapen wisselen</dd><dt>R1 of L1</dt><dd>je werpwapen</dd><dt>Pijl links</dt><dd>score streak kiezen</dd><dt>Pijl rechts</dt><dd>score streak gebruiken</dd><dt>Pijl omhoog</dt><dd>scorebord</dd><dt>Options</dt><dd>dit menu</dd></dl>
+    <dl><dt>W A S D</dt><dd>lopen</dd><dt>Muis</dt><dd>kijken en schieten</dd><dt>Rechtermuis</dt><dd>richten</dd><dt>Wiel of E</dt><dd>sniper: 1x of 2x zoom, tijdens richten</dd><dt>Shift</dt><dd>rennen</dd><dt>Spatie</dt><dd>springen</dd><dt>C</dt><dd>bukken</dd><dt>R</dt><dd>herladen</dd><dt>1, 2, wiel</dt><dd>wapen wisselen</dd><dt>G</dt><dd>je werpwapen gooien of neerzetten</dd><dt>3, 4 en 5</dt><dd>UAV, drone en granaatwerper gebruiken</dd><dt>Tab</dt><dd>scorebord</dd><dt>Esc</dt><dd>dit menu</dd></dl>
   </section>
   <section>
     <label>Gevoeligheid (muis of vegen) <input type="range" id="gevoelig" min="0.2" max="3" step="0.05"></label>

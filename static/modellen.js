@@ -128,6 +128,11 @@ const schapDoek = () => doek(1024, 512, (g, b, h) => {        // planken vol pak
   }
 });
 
+const ziekMuur = () => doek(512, 512, (g, b, h) => {        // onderaan groene tegels, erboven afgebladderde verf
+  g.fillStyle = "#b9bfb0"; g.fillRect(0, 0, b, h); vuil(g, b, h, 70, "60,50,30", 90); const top = h * 0.55; g.fillStyle = "#5f8078"; g.fillRect(0, top, b, h - top);
+  g.strokeStyle = "rgba(20,35,32,.5)"; g.lineWidth = 2; for (let i = 0; i <= 16; i++) { g.beginPath(); g.moveTo(i * 32, top); g.lineTo(i * 32, h); g.stroke(); } for (let y = top; y < h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(b, y); g.stroke(); }
+  g.fillStyle = "#33443f"; g.fillRect(0, top - 6, b, 8); for (let i = 0; i < 12; i++) { g.fillStyle = "rgba(120,112,92,.22)"; g.beginPath(); g.ellipse(Math.random() * b, Math.random() * top, 8 + Math.random() * 22, 5 + Math.random() * 14, Math.random() * 3, 0, 7); g.fill(); } vuil(g, b, h, 60, "25,25,15", 70); spikkel(g, b, h, 5000);
+});
 // ---------- een map bouwen ----------
 const mat = (o) => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.05, ...o });
 // Soort blok: [materiaal, meters per herhaling van de textuur]
@@ -144,6 +149,7 @@ const MATERIAAL = {
   lift: () => [mat({ map: betonDoek("#8f9c9e") }), 3.3],
   gevel: () => [mat({ map: glad("#cfd6d3") }), 5], wit: () => [mat({ map: glad("#e7e4d8") }), 4], tegelvloer: () => [mat({ map: tegels() }), 4], slurf: () => [mat({ map: glad("#b9c4c4") }), 3], vleugel: () => [mat({ color: 0xe6e8e2 }), 0],
   kasteelmuur: () => [mat({ map: blokkenDoek([157, 152, 140], "#77736a", 128, 64) }), 2.8], kasteelvloer: () => [mat({ map: blokkenDoek([138, 134, 124], "#6a675f", 128, 128) }), 3], houtvloer: () => [mat({ map: planken(["#8f6a42", "#85613a"], "rgba(35,20,8,.6)") }), 3], brug: () => [mat({ map: planken(["#94703f", "#87653a"], "rgba(35,20,8,.7)") }), 2.4],
+  ziekmuur: () => [mat({ map: ziekMuur() }), 3.2], nachtplafond: () => [mat({ map: plafondplaten(), color: 0x77807c }), 4.8],
   balustrade: () => [mat({ map: planken(["#7a5733", "#6f4e2d"], "rgba(30,15,5,.6)") }), 1.6], balk: () => [mat({ color: 0x6b4a2c }), 0],
 };
 const kast = {};
@@ -171,6 +177,8 @@ const SFEER = {
   dorp: { grond: () => blokkenDoek([158, 150, 138], "#7a7468", 64, 64), tegel: 4, mist: 0xe3d9c2, zon: 3.1, lucht: 1.75, rand: 3, draai: [40, 15, 26], randMat: () => [mat({ map: steenDoek() }), 2.4] },
   flat: { grond: () => planken(["#a8875f", "#9e7d55", "#b08f66"], "rgba(60,35,15,.5)"), tegel: 4, mist: 0xe4dfd0, zon: 1.3, lucht: 2.2, binnen: true, rand: 6.6, draai: [4.8, 5.4, 10], randMat: () => [mat({ map: glad("#c9d2c4") }), 4] },
   vliegveld: { grond: () => betonDoek("#a3a6a2"), tegel: 6, mist: 0xdfe3dd, zon: 2.4, lucht: 2.1, rand: 5, draai: [46, 17, 34], randMat: () => [mat({ map: golfplaat("#8fa3a8", "") }), 5] },
+  ziekenhuis: { grond: () => blokkenDoek([112, 122, 116], "#46504b", 128, 128), tegel: 4, mist: 0x141d22, zon: 0.25, lucht: 1.6, binnen: true, nacht: true, zicht: [10, 52], rand: 2.6, draai: [5, 2.3, 8], randMat: () => [mat({ map: steenDoek() }), 2.4] },
+  kerkhof: { grond: () => effen("#4c5636", "25,25,10"), tegel: 5, mist: 0x25323a, zon: 1.2, lucht: 1.8, nacht: true, zicht: [8, 46], rand: 2.6, draai: [15, 6, 9], randMat: () => [mat({ map: steenDoek() }), 2.4] },
   kasteel: { grond: gras, tegel: 5, mist: 0xe3dcc4, zon: 3.1, lucht: 1.75, rand: 5, draai: [44, 18, 30], randMat: () => materiaal("kasteelmuur") },
 };
 // Vloeren van een verdieping krijgen aan de onderkant een licht plafond met lampen
@@ -183,6 +191,7 @@ export function bouwWereld(id, kaart) {
   const rand = sfeer.randMat ? (kast["rand_" + id] ??= sfeer.randMat()) : materiaal("rand");
   kaart.blokken.forEach((blok, nr) => {
     const [x, y, z, b, h, d, soort] = blok;
+    if (soort === "onzichtbaar") return;               // wordt ergens anders getekend (static/zombies.js)
     if (kaart.props[soort]) (props[soort] ??= []).push(blok);
     else if (isBouwsel(soort)) vast.push(...bouwselDelen(blok, nr >> 1));
     else if (soort.startsWith("container")) {
@@ -348,6 +357,34 @@ const INRICHTING = {
     });
   },
 };
+const LAMPEN = 6;                    // meer echte lichten tegelijk is te zwaar voor een telefoon
+function loopLampen(wereld, plekken, kleur, kracht) {      // alleen de lampen bij jou in de buurt geven echt licht
+  const echt = Array.from({ length: LAMPEN }, () => { const p = new THREE.PointLight(kleur, 0, 14, 1.7); wereld.add(p); return p; });
+  wereld.userData.licht = (x, z, dt) => {
+    const dichtbij = plekken.map((p) => [Math.hypot(p[0] - x, p[2] - z), p]).sort((a, b) => a[0] - b[0]).slice(0, LAMPEN).map((d) => d[1]);
+    for (const p of echt) { p.weg = !dichtbij.includes(p.plek); if (p.weg && p.intensity < 0.5) p.plek = null; }
+    for (const plek of dichtbij) if (!echt.some((p) => p.plek === plek)) { const p = echt.find((e) => !e.plek); if (p) { p.plek = plek; p.weg = false; p.intensity = 0; p.position.set(...plek); } }
+    for (const p of echt) p.intensity += ((p.weg || !p.plek ? 0 : kracht) - p.intensity) * Math.min(1, dt * 7);      // rustig aan en uit
+  };
+}
+INRICHTING.ziekenhuis = (wereld) => {
+  const plekken = [[0, 16], [0, 10], [-12.5, 13.5], [12.6, 13.4], [-12, 0], [-1, 0], [11.5, 0.5], [-25, 13], [-25, 0], [25, 13], [25, 0], [8, -13], [22, -13]];
+  samen(wereld, ({ D }) => { for (const [x, z] of plekken) D(0xfff2cf, 1.6, 0.06, 0.25, x, 3.15, z); });
+  loopLampen(wereld, [...plekken.map(([x, z]) => [x, 2.75, z]), [-8, 2.6, -13], [-24, 2.6, -13]], 0xffe2ae, 30);
+  samen(wereld, ({ D }) => { let n = 5; const t = () => (n = (n * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 150; i++) D([0xc9c6b4, 0x8a9490, 0x5e1512][i % 3], 0.12 + t() * 0.2, 0.012, 0.1 + t() * 0.2, (t() - 0.5) * 62, 0.008, (t() - 0.5) * 39, 0, t() * 3); });
+};
+INRICHTING.kerkhof = (wereld, hx, hz) => {
+  loopLampen(wereld, [[-6.6, 11.6], [6.6, 11.6], [0, 19.4], [-9.8, 7.8], [9.8, 7.8], [-6.6, 5.4], [6.6, 5.4], [-4, -6.4], [4, -6.4], [-26.4, 16.4], [-31, -1.4], [22.6, 17], [30, -1.2], [25.4, 4.8], [-3, -18], [3, -18], [-23.4, -10.6], [23.4, -10.6]].map(([x, z]) => [x, 1.6, z]), 0xff9a3c, 36);
+  vlak(wereld, 0, 15.5, 15.7, 10.7, materiaal("houtvloer")[0], 0.012);
+  omgeving(wereld, effen("#39422a", "20,20,8"), 9);
+  samen(wereld, ({ D, C, B }) => {
+    let n = 11; const t = () => (n = (n * 16807) % 2147483647) / 2147483647;
+    D(0x4a3526, 1.7, 1.0, 0.8, 0, 0.5, 19.9); D(0xd9d5c8, 1.75, 0.05, 0.85, 0, 1.02, 19.9); for (const x of [-0.6, 0.6]) { C(0xe9e2c4, 0.04, 0.04, 0.3, x, 1.2, 19.9, 0, 0, 0, 8); B(0xffb84a, 0.04, x, 1.39, 19.9, 1.6, 6); }
+    for (let i = 0; i < 220; i++) { const x = (t() - 0.5) * 66, z = -20 + t() * 40; if (Math.abs(x) < 9 && z > 9) continue; D([0x59653c, 0x434c2b, 0x6a6a44][i % 3], 0.05, 0.2 + t() * 0.2, 0.05, x, 0.1, z, t() * 0.5, t() * 3, t() * 0.5); }
+    for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, x = Math.cos(a) * (hx + 6 + t() * 12), z = Math.sin(a) * (hz + 6 + t() * 12), l = 5 + t() * 4; C(0x231f1c, 0.12, 0.35, l, x, l / 2, z, 0, 0, 0, 6); C(0x231f1c, 0.04, 0.14, l * 0.6, x + 0.8, l * 0.85, z, 0, 0, -0.7, 5); C(0x231f1c, 0.04, 0.12, l * 0.5, x - 0.7, l * 0.75, z, 0.4, 0, 0.8, 5); }
+  });
+  const maan = new THREE.Mesh(new THREE.SphereGeometry(13, 24, 16), new THREE.MeshBasicMaterial({ color: 0xe8ecd8, fog: false })); maan.position.set(-130, 120, -210); wereld.add(maan);
+};
 const lichtMat = new THREE.MeshBasicMaterial({ color: 0xfffdf0 });
 function hangLampen(wereld, x, z, b, d, y) {      // rijen lichtbakken onder een plafond, zonder echte lampen: dat blijft snel op een telefoon
   const nx = Math.floor(b / 5), nz = Math.max(1, Math.floor(d / 5)), delen = []; if (d < 1.4) return;
@@ -404,6 +441,7 @@ export function maakLucht(scene) {
   const bol = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 20), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false }));
   scene.add(bol);
   scene.fog = new THREE.Fog(0xe3d6bb, 45, 230);
+  return bol;
 }
 
 // ---------- wapens (loop wijst naar -z) ----------
@@ -589,6 +627,27 @@ export function maakWapen(id, opzet) {
 }
 
 // ---------- drone ----------
+const CLAYMORE_BEREIK = 2.6;       // staat ook in spel.py
+let claymoreTekst;
+export function maakClaymore(team) {      // de voorkant wijst naar -z, net als een speler
+  const g = new THREE.Group(), groen = new THREE.MeshStandardMaterial({ color: 0x5c6b3a, roughness: 0.75 }), staal = new THREE.MeshStandardMaterial({ color: 0x2b3030, roughness: 0.5, metalness: 0.5 });
+  if (!claymoreTekst) {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 128; const x = c.getContext("2d");
+    x.fillStyle = "#5c6b3a"; x.fillRect(0, 0, 256, 128); x.fillStyle = "#dfe3c4"; x.textAlign = "center"; x.font = "800 40px Stencil, sans-serif"; x.fillText("DEZE KANT", 128, 56); x.fillText("NAAR VIJAND", 128, 102);
+    claymoreTekst = new THREE.CanvasTexture(c); claymoreTekst.colorSpace = THREE.SRGBColorSpace;
+  }
+  const doos = (b, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(b, h, d), mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  for (const k of [-1, 0, 1]) doos(0.125, 0.17, 0.045, groen, k * 0.115, 0.2, Math.abs(k) * 0.018).rotation.y = k * -0.3;      // drie stukken: een beetje gebogen
+  const plaat = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), new THREE.MeshStandardMaterial({ map: claymoreTekst, roughness: 0.75 })); plaat.position.set(0, 0.2, -0.046); plaat.rotation.y = Math.PI; g.add(plaat);
+  for (const x of [-0.11, 0.11]) for (const z of [-1, 1]) doos(0.012, 0.14, 0.012, staal, x, 0.06, z * 0.035).rotation.x = z * -0.45;
+  doos(0.06, 0.03, 0.03, staal, 0, 0.3, 0);
+  const licht = new THREE.MeshBasicMaterial({ color: TEAMKLEUR[team], toneMapped: false }), straal = new THREE.MeshBasicMaterial({ color: TEAMKLEUR[team], transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false });
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), licht); lamp.position.set(0, 0.325, 0); g.add(lamp);
+  for (const k of [-1, 1]) {              // twee lichtstralen laten zien waar hij afgaat
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.008, CLAYMORE_BEREIK).translate(0, 0, -CLAYMORE_BEREIK / 2), straal); m.position.set(0, 0.3, -0.02); m.rotation.y = k * -Math.PI / 3; g.add(m);
+  }
+  return g;
+}
 export function maakDrone(team) {
   const g = new THREE.Group(), kleur = M(TEAMKLEUR[team], 0.2, 0.5), rotors = [];
   const D = (b, h, d, x, y, z, m) => { const k = new THREE.Mesh(new THREE.BoxGeometry(b, h, d), m); k.position.set(x, y, z); k.castShadow = true; g.add(k); return k; };

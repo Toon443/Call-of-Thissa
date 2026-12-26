@@ -1,4 +1,6 @@
-"""De spelregels: spelers, lobby's en de spelmodi (Team Deathmatch, Infected, Prophunt en Gun Game)."""
+"""De spelregels: spelers, lobby's en de spelmodi (Team Deathmatch, Infected, Prophunt en Gun Game).
+
+Zombies heeft zijn eigen regels in zombies.py."""
 import functools
 import json
 import math
@@ -9,6 +11,7 @@ from pathlib import Path
 
 import bots
 import wereld
+import zombies
 
 CONFIG = json.loads((Path(__file__).parent / "wapens.json").read_text(encoding="utf-8"))
 WAPENS, WERPWAPENS, SKINS = CONFIG["wapens"], CONFIG["werpwapens"], CONFIG["skins"]
@@ -16,6 +19,7 @@ WAPEN_LIJST = list(WAPENS)
 PERKS = CONFIG["perks"]            # je kiest er één in je class
 VIZIEREN, OPZETSTUKKEN = CONFIG["vizieren"], CONFIG["opzetstukken"]
 STREAKS = CONFIG["streaks"]       # beloningen voor kills achter elkaar, zonder dood te gaan
+REEKS_RONDE = max(s["kills"] for s in STREAKS.values())      # na zoveel kills begint het tellen opnieuw
 # Gun Game: alle wapens op volgorde van soort, met het mes als laatste.
 GUNGAME = [w for groep in CONFIG["gungame_groepen"] for w in WAPENS if WAPENS[w]["groep"] == groep] + ["mes"]
 
@@ -31,8 +35,8 @@ AFTELLEN = 4
 EINDSCHERM = 10
 EERSTE_BESMETTING = 8     # Infected: zoveel seconden na de start wordt iemand besmet
 RESPAWN_BESMET = 2.0
-MODI = ("tdm", "gungame", "infected", "prophunt")
-STANDAARD_MINUTEN = {"tdm": 8, "gungame": 15, "infected": 8, "prophunt": 3}
+MODI = ("tdm", "gungame", "infected", "prophunt", "zombies")
+STANDAARD_MINUTEN = {"tdm": 8, "gungame": 15, "infected": 8, "prophunt": 3, "zombies": 8}
 VERSTOPTIJD = 45          # Prophunt: zoveel seconden mogen de props zich verstoppen
 PROP_WISSELS = 3          # Prophunt: zo vaak mag je van prop veranderen
 FLUIT_PAUZE = 4.0         # Prophunt: seconden tussen twee keer fluiten
@@ -41,13 +45,21 @@ FLASH_STRAAL = 22.0
 FLASH_DUUR = 4.2          # seconden blind als hij vlak voor je neus afgaat
 GRANAAT_STRAAL = 6.0
 GRANAAT_SCHADE = 130
+ROOK_ZICHT = 1.8          # zo dichtbij zien bots je nog wel in de rook (straal en duur van de wolk: wapens.json)
+CLAYMORE_BEREIK = 2.6      # zo dichtbij moet een vijand komen (staat ook in static/modellen.js, voor de lichtstralen)
+CLAYMORE_HOEK = 60         # graden links en rechts van de voorkant
+CLAYMORE_SCHERP = 1.0      # seconden na het neerzetten voordat hij werkt
+CLAYMORE_KLIK = 0.25       # seconden tussen de klik en de knal
+CLAYMORE_STRAAL = 6.0
+CLAYMORE_SCHADE = 200
+CLAYMORE_MAX = 2           # zoveel van jouw claymores mogen er tegelijk liggen
 WERPER_SNELHEID = 32.0    # hoe hard een granaat uit de granaatwerper vliegt (meter per seconde)
 DRONE_STRAAL = 6.0
 DRONE_SCHADE = 170
 DRONE_SNELHEID = 9.0      # staat ook in static/main.js
 DRONE_HOOGTE = 12.0       # hoger mag een drone niet
 
-BEWEEGT, HURKT, RICHT, LUCHT, SPRINT = 1, 2, 4, 8, 16
+BEWEEGT, HURKT, RICHT, LUCHT, SPRINT, NEER = 1, 2, 4, 8, 16, 32
 
 
 # ---------- opzetstukken ----------
@@ -90,6 +102,7 @@ class Speler:
         self.kills = self.deaths = 0
         self.trede = 0            # Gun Game: bij welk wapen je bent (0 = het eerste)
         self.leven_nr = 0
+        self.streaks = dict.fromkeys(STREAKS, 0)      # verdiend en nog niet gebruikt; blijft als je doodgaat
         self.opzet = {}           # opzetstukken van dit leven: wapen -> vizier en extra
         self.reset()
 
@@ -120,7 +133,6 @@ class Speler:
         self.prop_yaw = 0.0       # hoe de prop gedraaid staat
         self.volgende_fluit = 0
         self.reeks = 0            # kills in dit leven
-        self.drone_klaar = False  # drone verdiend en nog niet gebruikt
 
     def kies(self, keuze):
         """Neem een nieuwe class over, maar alleen als alles echt bestaat."""
@@ -134,6 +146,8 @@ class Speler:
 
     def perk_waarde(self, naam, anders):
         """Wat doet je perk met 'naam'? Heb je die perk niet, dan krijg je 'anders' terug."""
+        if self.lobby and self.lobby.zombiepot:            # in Zombies koop je andere perks
+            return self.lobby.zombiepot.perk(self, naam, anders)
         return PERKS.get(self.perk, {}).get(naam, anders)
 
     def wapen_info(self, wapen):
@@ -170,6 +184,7 @@ class Lobby:
         self.host = None
         self.spelers = {}
         self.modus = "tdm"
+        self.zombiepot = None        # het potje Zombies dat nu bezig is
         self.wereld = wereld.WERELDEN["haven"]
         self.rondes = 2              # Prophunt: aantal rondes, na elke ronde wisselen de teams
         self.ronde = 0
@@ -185,6 +200,8 @@ class Lobby:
         self.fase_tot = 0
         self.score = [0, 0]
         self.granaten = {}
+        self.claymores = {}
+        self.rook = {}               # rookwolken die er nu hangen
         self.drones = {}             # id van de bestuurder -> drone
         self.volgnummer = 0
         self.route_vrij = True
@@ -201,6 +218,7 @@ class Lobby:
     def erbij(self, speler):
         speler.lobby = self
         speler.kills = speler.deaths = 0
+        speler.streaks = dict.fromkeys(STREAKS, 0)
         # Later binnenkomen bij Gun Game? Dan begin je gelijk met wie achteraan staat.
         speler.trede = self.laagste_trede()
         speler.reset()
@@ -210,6 +228,8 @@ class Lobby:
         if self.infected_bezig():
             # Later binnenkomen bij Infected? Dan begin je besmet (als er al een besmetting is).
             speler.team = 1 if self.fase == "bezig" and self.besmetten() else 0
+        if self.zombiepot:
+            speler.team = 0
         props_over = len(self.levende_props())
         self.spelers[speler.id] = speler
         if self.host is None:
@@ -218,6 +238,10 @@ class Lobby:
         self.stuur_lobby()
         if self.fase in ("aftellen", "bezig"):
             speler.stuur({"t": "start"})
+            speler.stuur(self.claymore_bericht())
+            speler.stuur(self.rook_bericht(time.perf_counter()))
+            if self.zombiepot:
+                self.zombiepot.erbij(speler)
             # Nam je de plek van een levende prop-bot over? Dan leef jij verder.
             if self.mag_spawnen(speler, time.perf_counter()) or len(self.levende_props()) < props_over:
                 self.spawn(speler, time.perf_counter())
@@ -225,6 +249,9 @@ class Lobby:
     def eruit(self, speler):
         self.spelers.pop(speler.id, None)
         self.drones.pop(speler.id, None)
+        self.claymores_weg(speler)
+        if self.zombiepot:
+            self.zombiepot.eruit(speler)
         speler.lobby = None
         speler.leeft = False
         mensen = self.mensen()
@@ -236,10 +263,14 @@ class Lobby:
 
     def bots_in(self, team):
         """Hoeveel bots passen er echt in dit team? Per team is er plek voor PER_TEAM spelers."""
+        if self.modus == "zombies":            # daar speel je alleen met echte mensen
+            return 0
         return max(0, min(self.bots[team], PER_TEAM - len(self.in_team(team, True))))
 
     def kies_bots(self, team, erbij):
         """De host drukt op + of - bij de bots."""
+        if self.modus == "zombies":
+            return
         if self.modus in ("infected", "gungame"):          # geen teams: verdeel de bots zelf eerlijk
             vol = [len(self.in_team(t)) for t in (0, 1)]
             if erbij > 0:
@@ -307,24 +338,29 @@ class Lobby:
         if self.modus == "gungame":
             if len(self.spelers) < 2:
                 return "Voor Gun Game heb je minstens 2 spelers nodig. Zet bots aan of wacht op een vriend."
-        elif not infected and (not self.in_team(0) or not self.in_team(1)):
+        elif not infected and self.modus != "zombies" and (not self.in_team(0) or not self.in_team(1)):
             return "Beide teams hebben minstens één speler nodig. Zet bots aan of wacht op een vriend."
         nu = time.perf_counter()
         self.score = [0, 0]
-        self.granaten, self.drones = {}, {}
+        self.granaten, self.drones, self.claymores, self.rook = {}, {}, {}, {}
         self.fase, self.fase_tot = "aftellen", nu + AFTELLEN
         self.ronde, self.prop_team, self.verstop_tot, self.gefloten = 1, 0, 0, None
         for s in self.spelers.values():
             s.kills = s.deaths = s.trede = 0
+            s.streaks = dict.fromkeys(STREAKS, 0)
             s.wordt_besmet = False
-            if infected:
+            if infected or self.modus == "zombies":
                 s.team = 0                    # iedereen begint als overlever
             s.reset()
         self.besmet_om = 0
         if infected:
             self.score = [len(self.spelers), 0]
+        if self.modus == "zombies":
+            self.zombiepot = zombies.Zombiepot(self, CONFIG)
         self.stuur_lobby()
         self.stuur({"t": "start"})
+        if self.zombiepot:
+            self.zombiepot.stuur_staat()
         for s in self.spelers.values():
             self.spawn(s, nu)
         return None
@@ -345,6 +381,8 @@ class Lobby:
 
     def mag_spawnen(self, s, nu):
         """Een gevonden prop komt pas in de volgende ronde terug."""
+        if self.zombiepot:
+            return self.zombiepot.mag_spawnen(s)
         return not self.is_prop(s) or self.fase == "aftellen" or self.verstoppen(nu)
 
     def prophunt_stap(self, nu):
@@ -481,6 +519,7 @@ class Lobby:
             # De eerste besmette houdt zijn pistool zolang hij alleen is.
             s.wapens = ["mes", s.uitrusting["pistool"] if len(self.besmetten()) == 1 else "mes"]
             s.granaten = 0
+            self.claymores_weg(s)             # anders werkt je oude claymore ineens tegen de overlevers
         elif self.is_prop(s):                 # props hebben geen wapen, wel flashbangs
             s.wapens, s.werp = ["mes", "mes"], "flash"
             s.granaten = WERPWAPENS["flash"]["aantal"]
@@ -490,6 +529,8 @@ class Lobby:
             s.granaten = 0
         elif self.modus == "gungame":         # één wapen tegelijk, voor iedereen dezelfde volgorde
             s.wapens, s.granaten = [GUNGAME[min(s.trede, len(GUNGAME) - 1)]], 0
+        elif self.zombiepot:                  # je begint met een pistool, de rest koop je
+            self.zombiepot.begin_wapens(s)
         opzet = {}
         if self.modus in CONFIG["opzet_modi"]:
             opzet = {w: s.uitrusting["opzet"][w] for w in s.wapens if w in s.uitrusting["opzet"]}
@@ -503,6 +544,8 @@ class Lobby:
         return a is not b and (self.modus == "gungame" or a.team != b.team)
 
     def vijanden(self, speler):
+        if self.zombiepot:
+            return list(self.zombiepot.zombies.values())
         return [s for s in self.spelers.values() if s.leeft and self.vijand_van(s, speler)]
 
     def losse_plek(self, vijanden):
@@ -535,9 +578,13 @@ class Lobby:
                     beste, beste_punten = (x, z, 0.0), punten
         if self.modus == "gungame":
             beste = self.losse_plek(vijanden)
+        # Had je de granaatwerper al gepakt? Dan houd je de granaten die er nog in zaten.
+        werper = s.munitie[s.wapens.index("werper")][0] if "werper" in s.wapens else 0
         s.reset()
         s.x, s.z, s.y = beste
         s.yaw = -math.pi / 2 if s.x < 0 else math.pi / 2      # kijk naar het midden
+        if self.zombiepot:
+            s.yaw = 0.0                                        # kijk de zaal in, weg van de ramen
         if self.modus == "gungame":                           # kijk de kant op waar je het verst kunt kijken
             s.yaw = max((i * math.pi / 4 for i in range(8)), key=lambda y: self.wereld.straal_wereld(
                 (s.x, s.y + 1.6, s.z), (-math.sin(y), 0, -math.cos(y)), 40))
@@ -557,6 +604,10 @@ class Lobby:
                  "wapens": s.wapens, "granaten": s.granaten, "werp": s.werp, "perk": s.perk,
                  "opzet": s.opzet,
                  "prop": s.prop, "wissels": s.wissels})
+        if self.modus in CONFIG["streak_modi"]:
+            if werper:
+                self.wapen_erbij(s, "werper", kogels=werper)
+            self.stuur_streaks(s)
 
     def beweeg(self, s, m, nu):
         """Een speler zegt waar hij staat. We controleren of dat kan (tegen valsspelen)."""
@@ -586,6 +637,10 @@ class Lobby:
         s.yaw, s.pitch = yaw, max(-1.55, min(1.55, pitch))
         s.vlaggen = int(m.get("f", 0)) & 31
         s.prop_yaw = yaw
+
+    def ligt(self, s):
+        """Zombies: ligt deze speler op de grond te wachten op hulp?"""
+        return bool(self.zombiepot and self.zombiepot.ligt(s))
 
     def wissel(self, s, hand):
         if s.leeft and hand in range(len(s.wapens)):
@@ -647,8 +702,9 @@ class Lobby:
             self.stuur({"t": "schot", "id": s.id, "w": "werper", "o": [round(v, 2) for v in o], "e": []}, behalve=s)
             self.kogels_op(s)
             return
-        einden, schade, drones = [], {}, set()
+        einden, schade, drones, mijnen = [], {}, set(), []
         plekken = [(v, v.plek_op(tijd)) for v in self.vijanden(s)]
+        wie = {v.id: v for v, _ in plekken}
         for d in richtingen:
             afstand = self.wereld.straal_wereld(o, d, wapen.get("bereik", 120))
             geraakt, hoofd = None, False
@@ -669,20 +725,31 @@ class Lobby:
                 if t is not None and t < afstand and drone["van"].team != s.team:
                     afstand, geraakt = t, None
                     drones.add(drone["van"].id)
+            mijn = None
+            for c in self.claymores.values():
+                x, y, z = c["p"]
+                t = wereld.straal_doos(o, d, (x - 0.18, y, z - 0.18, x + 0.18, y + 0.32, z + 0.18))
+                if t is not None and t < afstand and self.vijand_van(c["van"], s):
+                    afstand, geraakt, mijn = t, None, c
+            if mijn:
+                mijnen.append(mijn)
             if not mes:
                 einden.append([round(o[i] + d[i] * afstand, 2) for i in range(3)])
             if geraakt:
                 ver = max(0, afstand - wapen["vol_tot"]) / 25
                 factor = max(wapen["min_schade"], 1 - ver * (1 - wapen["min_schade"]))
-                punten = wapen["schade"] * factor * (wapen["hoofd"] if hoofd else 1)
+                kop = self.zombiepot.kopfactor(wapen) if self.zombiepot else wapen["hoofd"]
+                punten = wapen["schade"] * factor * (kop if hoofd else 1)
                 oud = schade.get(geraakt.id, (0, False))
                 schade[geraakt.id] = (oud[0] + punten, oud[1] or hoofd)
         self.stuur({"t": "schot", "id": s.id, "w": wapen_id, "stil": int(wapen.get("gedempt", False)),
                     "o": [round(v, 2) for v in o], "e": einden}, behalve=s)
         for vid, (punten, hoofd) in schade.items():
-            self.doe_schade(self.spelers[vid], punten, s, wapen_id, hoofd, nu)
+            self.doe_schade(wie[vid], punten, s, wapen_id, hoofd, nu)
         for vid in drones:
             self.drone_weg(vid)
+        for c in mijnen:                         # kapotgeschoten: hij knalt meteen
+            c["om"] = nu
         self.kogels_op(s)
 
     @staticmethod
@@ -697,6 +764,9 @@ class Lobby:
 
     def doe_schade(self, v, punten, dader, wapen, hoofd, nu):
         if not v.leeft or nu < v.schild_tot or self.fase != "bezig":
+            return
+        if self.zombiepot:
+            self.zombiepot.schade(v, punten, dader, wapen, hoofd, nu)
             return
         v.hp -= punten
         v.laatste_schade = nu
@@ -737,12 +807,12 @@ class Lobby:
             self.einde(nu)
 
     # ---------- wapens erbij of eraf tijdens je leven ----------
-    def wapen_erbij(self, s, wapen, pakken=False):
+    def wapen_erbij(self, s, wapen, pakken=False, kogels=None):
         s.wapens.append(wapen)
-        s.munitie.append([WAPENS[wapen]["magazijn"], WAPENS[wapen]["reserve"]])
+        s.munitie.append([WAPENS[wapen]["magazijn"] if kogels is None else kogels, WAPENS[wapen]["reserve"]])
         if pakken:
             s.hand, s.herlaad_klaar = len(s.wapens) - 1, 0
-        s.stuur({"t": "wapen_erbij", "w": wapen, "pak": pakken})
+        s.stuur({"t": "wapen_erbij", "w": wapen, "m": s.munitie[-1], "pak": pakken})
 
     def kogels_op(self, s):
         """Lege granaatwerper? Die gaat weg. Zijn al je wapens leeg? Dan krijg je een mes."""
@@ -761,20 +831,30 @@ class Lobby:
         """Weer een kill zonder dood te gaan: heb je een beloning verdiend? (Bots krijgen niets.)"""
         if self.modus not in CONFIG["streak_modi"] or s.is_bot or not s.leeft:
             return
-        s.reeks += 1
-        for soort, info in STREAKS.items():
-            if s.reeks != info["kills"]:
-                continue
-            if soort == "drone":
-                s.drone_klaar = True
-            s.stuur({"t": "streak", "soort": soort})       # de UAV zelf wordt in de browser getekend
-            if soort == "werper":
-                self.wapen_erbij(s, "werper")
+        s.reeks = s.reeks % REEKS_RONDE + 1                # 1, 2, 3, 4, 5 en dan weer 1
+        nieuw = [soort for soort, info in STREAKS.items() if info["kills"] == s.reeks]
+        for soort in nieuw:
+            s.streaks[soort] += 1
+        self.stuur_streaks(s, nieuw)
+
+    def stuur_streaks(self, s, nieuw=()):
+        s.stuur({"t": "streaks", "reeks": s.reeks, "heb": s.streaks, "nieuw": list(nieuw)})
+
+    def gebruik_streak(self, s, soort, nu):
+        if self.fase != "bezig" or not s.leeft or s.streaks.get(soort, 0) < 1 or s.id in self.drones:
+            return
+        if soort == "werper" and "werper" in s.wapens:     # eerst de granaten opmaken die je al hebt
+            return
+        s.streaks[soort] -= 1
+        if soort == "uav":
+            s.stuur({"t": "uav", "duur": STREAKS["uav"]["duur"]})      # de browser tekent hem op de minimap
+        elif soort == "drone":
+            self.start_drone(s, nu)
+        elif soort == "werper":
+            self.wapen_erbij(s, "werper", pakken=True)
+        self.stuur_streaks(s)
 
     def start_drone(self, s, nu):
-        if self.fase != "bezig" or not s.leeft or not s.drone_klaar or s.id in self.drones:
-            return
-        s.drone_klaar = False
         s.schild_tot = s.herlaad_klaar = 0
         x, y, z = s.oog()
         y += max(0, min(1.0, self.wereld.straal_wereld((x, y, z), (0, 1, 0), 2) - 0.4))      # niet door het plafond
@@ -850,8 +930,11 @@ class Lobby:
 
     def gooi(self, s, m, nu):
         d = tuple(float(v) for v in m["d"])
-        if (self.fase != "bezig" or not s.leeft or s.granaten <= 0 or s.id in self.drones or len(d) != 3
+        if (self.fase != "bezig" or not s.leeft or self.ligt(s) or s.granaten <= 0 or s.id in self.drones or len(d) != 3
                 or not all(math.isfinite(v) for v in d)):
+            return
+        if s.werp == "claymore":
+            self.zet_claymore(s, nu)
             return
         lengte = math.sqrt(sum(v * v for v in d)) or 1
         s.granaten -= 1
@@ -885,6 +968,9 @@ class Lobby:
             if nu < g["om"]:
                 continue
             del self.granaten[gid]
+            if g["soort"] == "rook":
+                self.maak_rook(gid, p, nu)
+                continue
             self.stuur({"t": "boem", "soort": g["soort"], "p": [round(c, 2) for c in p]})
             if g["van"].lobby is not self:         # de gooier is al weg
                 continue
@@ -893,12 +979,125 @@ class Lobby:
             else:
                 self.ontplof(p, g["van"], nu, g["soort"])
 
+    # ---------- rook ----------
+    def maak_rook(self, gid, p, nu):
+        """Een wolk op de vloer onder de granaat. De browser tekent hem, de bots houden er rekening mee."""
+        vloer = self.wereld.bodem(p[0], p[2], p[1], 0.05) + 0.1
+        hoog = min(1.1, self.wereld.straal_wereld((p[0], vloer, p[2]), (0, 1, 0), 2) - 0.1)      # niet door een laag plafond
+        self.rook[gid] = {"p": (p[0], vloer + max(0, hoog), p[2]), "vanaf": nu}
+        self.stuur(self.rook_bericht(nu))
+
+    def rook_bericht(self, nu):
+        return {"t": "rook", "r": [[rid] + [round(v, 2) for v in r["p"]] + [round(nu - r["vanaf"], 2)]
+                                   for rid, r in self.rook.items()]}
+
+    def rook_stap(self, nu):
+        weg = [rid for rid, r in self.rook.items() if nu - r["vanaf"] >= WERPWAPENS["rook"]["duur"]]
+        for rid in weg:
+            del self.rook[rid]
+        if weg:
+            self.stuur(self.rook_bericht(nu))
+
+    def rook_ertussen(self, a, b, nu):
+        """Hangt er rook tussen a en b? Zelfde regels als rookTussen in static/main.js."""
+        if not self.rook or math.dist(a, b) < ROOK_ZICHT:
+            return False
+        info = WERPWAPENS["rook"]
+        for r in self.rook.values():
+            tijd = nu - r["vanaf"]
+            if tijd > info["duur"] - 1.5:                  # bijna opgetrokken
+                continue
+            # Het punt op de kijklijn dat het dichtst bij het midden van de wolk ligt. De wolk is platter dan een bol.
+            m, plat = r["p"], (1, 1.5, 1)
+            lijn = [(b[i] - a[i]) * plat[i] for i in range(3)]
+            naar = [(m[i] - a[i]) * plat[i] for i in range(3)]
+            k = max(0, min(1, sum(lijn[i] * naar[i] for i in range(3)) / sum(v * v for v in lijn)))
+            punt = [a[i] + (b[i] - a[i]) * k for i in range(3)]
+            if (math.dist(naar, [v * k for v in lijn]) < info["straal"] * 0.8 * min(1, tijd)
+                    and self.wereld.vrij_zicht(m, punt)):    # de wolk gaat niet door muren
+                return True
+        return False
+
+    # ---------- claymores ----------
+    def claymore_plek(self, s):
+        """Een vrije plek op de grond vlak voor je voeten, of None als het niet past."""
+        w = self.wereld
+        for ver in (0.8, 0.5, 0.25):
+            x, z = s.x - math.sin(s.yaw) * ver, s.z - math.cos(s.yaw) * ver
+            y = w.bodem(x, z, s.y, 0.1)
+            if (abs(y - s.y) < 0.6 and abs(x) < w.half_x and abs(z) < w.half_z
+                    and not w.in_blok(x, y + 0.02, z, 0.15, 0.3) and w.vrij_zicht(s.oog(), (x, y + 0.2, z))):
+                return (x, y, z)
+        return None
+
+    def zet_claymore(self, s, nu):
+        plek = self.claymore_plek(s)
+        if plek is None:
+            s.stuur({"t": "fout", "tekst": "Hier past je claymore niet. Ga op een vrij stuk grond staan."})
+            return
+        s.granaten -= 1
+        s.schild_tot = 0
+        eigen = [cid for cid, c in self.claymores.items() if c["van"] is s]
+        if len(eigen) >= CLAYMORE_MAX:                     # te veel? Dan verdwijnt je oudste
+            del self.claymores[eigen[0]]
+        self.volgnummer += 1
+        self.claymores[self.volgnummer] = {"p": plek, "yaw": s.yaw, "van": s, "scherp": nu + CLAYMORE_SCHERP, "om": None}
+        s.stuur({"t": "granaten", "aantal": s.granaten})
+        self.stuur(self.claymore_bericht())
+
+    def claymore_bericht(self):
+        """Claymores liggen stil, dus de lijst gaat alleen rond als er iets verandert."""
+        return {"t": "claymores", "c": [[cid] + [round(v, 2) for v in c["p"]] + [round(c["yaw"], 2), c["van"].id]
+                                        for cid, c in self.claymores.items()]}
+
+    def claymores_weg(self, s):
+        """Haal alle claymores van deze speler weg, zonder knal."""
+        over = {cid: c for cid, c in self.claymores.items() if c["van"] is not s}
+        if len(over) < len(self.claymores):
+            self.claymores = over
+            self.stuur(self.claymore_bericht())
+
+    def voor_claymore(self, c, s, hoek):
+        """Staat deze speler aan de voorkant, binnen 'hoek' graden?"""
+        dx, dz = s.x - c["p"][0], s.z - c["p"][2]
+        recht = -math.sin(c["yaw"]) * dx - math.cos(c["yaw"]) * dz
+        return recht >= math.cos(math.radians(hoek)) * math.hypot(dx, dz)
+
+    def claymores_stap(self, nu):
+        for cid, c in list(self.claymores.items()):
+            if cid not in self.claymores:                  # net weggehaald door een andere knal
+                continue
+            x, y, z = c["p"]
+            midden = (x, y + 0.2, z)
+            if c["om"] is None and nu >= c["scherp"]:
+                for v in self.vijanden(c["van"]):
+                    if (math.hypot(v.x - x, v.z - z) < CLAYMORE_BEREIK and abs(v.y - y) < 1.2 and nu >= v.schild_tot
+                            and self.voor_claymore(c, v, CLAYMORE_HOEK)
+                            and self.wereld.vrij_zicht(midden, (v.x, v.y + v.hoogte() * 0.6, v.z))):
+                        c["om"] = nu + CLAYMORE_KLIK
+                        self.stuur({"t": "claymore_klik", "p": [round(p, 2) for p in midden]})
+                        break
+            if c["om"] is None or nu < c["om"]:
+                continue
+            del self.claymores[cid]
+            self.stuur(self.claymore_bericht())
+            self.stuur({"t": "boem", "soort": "claymore", "p": [round(p, 2) for p in midden]})
+            self.ontplof(midden, c["van"], nu, "claymore", CLAYMORE_STRAAL, CLAYMORE_SCHADE, c)
+
     def doelen(self, dader):
         """Vijanden én de gooier zelf, maar geen teamgenoten."""
+        if self.zombiepot:
+            return self.vijanden(dader) + ([dader] if dader.leeft else [])
         return [s for s in self.spelers.values() if s.leeft and (s is dader or self.vijand_van(s, dader))]
 
-    def ontplof(self, p, dader, nu, wapen="granaat", straal=GRANAAT_STRAAL, schade=GRANAAT_SCHADE):
+    def ontplof(self, p, dader, nu, wapen="granaat", straal=GRANAAT_STRAAL, schade=GRANAAT_SCHADE, claymore=None):
+        """Een knal op plek p. Een claymore doet alleen schade aan de voorkant."""
+        for c in self.claymores.values():                  # een knal vlakbij laat een claymore van de vijand ook afgaan
+            if self.vijand_van(c["van"], dader) and math.dist(p, c["p"]) < straal / 2:
+                c["om"] = nu
         for s in self.doelen(dader):
+            if claymore and not self.voor_claymore(claymore, s, CLAYMORE_HOEK + 15):
+                continue
             borst = (s.x, s.y + s.hoogte() * 0.6, s.z)
             afstand = math.dist(p, borst)
             if afstand < straal and self.wereld.vrij_zicht((p[0], p[1] + 0.15, p[2]), borst):
@@ -938,6 +1137,8 @@ class Lobby:
             if self.modus == "prophunt":
                 self.verstop_tot = nu + VERSTOPTIJD
                 self.fase_tot += VERSTOPTIJD
+            if self.zombiepot:                # geen tijdslimiet: je speelt tot iedereen neer is
+                self.fase_tot = nu + 1e6
         elif self.fase == "wissel" and nu >= self.fase_tot:
             self.nieuwe_ronde(nu)
         elif self.fase == "bezig" and nu >= self.fase_tot and self.modus == "prophunt":
@@ -946,6 +1147,7 @@ class Lobby:
             self.einde(nu)
         elif self.fase == "einde" and nu >= self.fase_tot:
             self.fase = "lobby"
+            self.zombiepot, self.wereld = None, wereld.WERELDEN[self.wereld.id]      # alle deuren weer dicht
             for s in self.spelers.values():
                 s.reset()
                 s.team, s.wordt_besmet = s.thuis, False
@@ -959,35 +1161,46 @@ class Lobby:
                     self.spawn(s, nu)
                 continue
             self.herladen_af(s, nu)
-            if s.hp < LEVEN and not s.prop and nu - s.laatste_schade > HERSTEL_NA:
-                s.hp = min(LEVEN, s.hp + HERSTEL_SNELHEID * dt)
+            vol = self.zombiepot.levens(s) if self.zombiepot else LEVEN
+            na, snelheid = (zombies.HERSTEL_NA, zombies.HERSTEL_SNELHEID) if self.zombiepot else (HERSTEL_NA, HERSTEL_SNELHEID)
+            if s.hp < vol and not s.prop and not self.ligt(s) and nu - s.laatste_schade > na:
+                s.hp = min(vol, s.hp + snelheid * dt)
             if s.is_bot and self.fase == "bezig":
                 bots.denk(s, self, dt, nu)
             s.geschiedenis.append((nu, s.x, s.y, s.z, s.hoogte()))
         if self.fase == "bezig":
+            self.rook_stap(nu)
             self.granaten_stap(dt, nu)
             self.drones_stap(nu)
+            self.claymores_stap(nu)
         if self.fase == "bezig" and self.modus == "infected":
             self.infected_stap(nu)
         if self.fase == "bezig" and self.modus == "prophunt":
             self.prophunt_stap(nu)
+        if self.fase == "bezig" and self.zombiepot:
+            self.zombiepot.stap(dt, nu)
         verstop = round(max(0, self.verstop_tot - nu), 1) if self.verstoppen(nu) else 0
-        self.stuur({
+        bericht = {
             "t": "snap", "n": round(nu, 3), "fase": self.fase, "over": round(max(0, self.fase_tot - nu), 1),
             "verstop": verstop, "props": len(self.levende_props()),
             "p": [[s.id, round(s.x, 2), round(s.y, 2), round(s.z, 2), round(s.prop_yaw if s.prop else s.yaw, 3), round(s.pitch, 2),
-                   s.vlaggen, round(s.hp), int(s.leeft), WAPEN_LIJST.index(s.wapens[s.hand]),
+                   s.vlaggen | (NEER if self.ligt(s) else 0), round(s.hp), int(s.leeft), WAPEN_LIJST.index(s.wapens[s.hand]),
                    int(nu < s.schild_tot),
                    self.wereld.prop_lijst.index(s.prop) if s.prop else -1] for s in self.spelers.values()],
             "g": [[gid] + [round(c, 2) for c in g["p"]] + [g["soort"]] for gid, g in self.granaten.items()],
             "d": [[sid] + [round(c, 2) for c in d["p"]] + [round(d["yaw"], 2)] for sid, d in self.drones.items()],
-        })
+        }
+        if self.zombiepot and self.zombiepot.tik % 2 == 0:       # 15 keer per seconde is genoeg
+            bericht["z"] = self.zombiepot.snap()
+        self.stuur(bericht)
 
     def einde(self, nu):
         if self.fase != "bezig":
             return
         self.fase, self.fase_tot = "einde", nu + EINDSCHERM
-        self.granaten, self.drones = {}, {}
+        self.granaten, self.drones, self.claymores, self.rook = {}, {}, {}, {}
+        self.stuur(self.claymore_bericht())
+        self.stuur(self.rook_bericht(nu))
         a, b = self.score
         winnaar = -1 if a == b else (0 if a > b else 1)
         if self.modus == "infected":
@@ -995,5 +1208,8 @@ class Lobby:
             for s in self.besmetten():
                 s.team, s.wordt_besmet = 1, False
         self.stuur_lobby()
+        if self.zombiepot:
+            self.zombiepot.stand_oud = None
+            self.zombiepot.stuur_stand(nu)
         self.stuur({"t": "einde", "winnaar": winnaar, "score": self.score,
                     "wie": self.beste_speler() if self.modus == "gungame" else None})
