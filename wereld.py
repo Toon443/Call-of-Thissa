@@ -40,17 +40,84 @@ class Wereld:
                       for (x, y, z, b, h, d, *_) in self.blokken]
         self.spawns = [kaart["spawns"], [(-x, -z) for (x, z) in kaart["spawns"]]]
         # Plekken waar props staan: daar verstoppen de bots zich.
-        self.prop_plekken = [(b[0], b[2]) for b in self.blokken if b[6] in self.props and b[1] == 0]
+        self.prop_plekken = [(b[0], b[2], b[1]) for b in self.blokken
+                             if b[6] in self.props and b[1] in (0, kaart.get("verdieping", 0))]
         self.hokken = {}
         for doos in self.dozen:
             for i in range(math.floor((doos[0] - 0.8) / HOK), math.floor((doos[3] + 0.8) / HOK) + 1):
                 for j in range(math.floor((doos[2] - 0.8) / HOK), math.floor((doos[5] + 0.8) / HOK) + 1):
                     self.hokken.setdefault((i, j), []).append(doos)
-        # Rooster voor de routes van bots
+        # Rooster voor de routes van bots. Elk vak heeft één of meer vloeren (begane grond, verdieping).
         self.vak = kaart.get("vak", 0.5)
+        self.verdieping = kaart.get("verdieping", 0)       # hoogte van de bovenste vloer, 0 = geen verdieping
+        self.hoogste = max(2.7, self.verdieping + 0.1)     # hoger lopen bots niet
         self.nx, self.nz = int(2 * self.half_x / self.vak), int(2 * self.half_z / self.vak)
-        self.hoogtes = [[self._hoogte(*self._midden((i, j))) for j in range(self.nz)] for i in range(self.nx)]
-        self.vrij = [[self._is_vrij(i, j) for j in range(self.nz)] for i in range(self.nx)]
+        self._maak_rooster()
+        self.boven = [k for k in self.knopen if self.verdieping and k[2] == self.verdieping]
+        self.vrije_plekken = self._vrije_plekken()
+
+    # ---------- het rooster: plekken waar je kunt staan en hoe je van de ene naar de andere loopt ----------
+    def _maak_rooster(self):
+        """Begin bij een spawn en loop alle kanten op. Zo komen alleen plekken in het rooster waar je echt kunt komen."""
+        self.knopen = []             # (x, z, hoogte)
+        self.buren = []              # per knoop: [(andere knoop, afstand), ...]
+        self.in_vak = {}             # vak -> knopen in dat vak
+        vloeren, nummers = {}, {}
+
+        def vloeren_in(vak):
+            if vak not in vloeren:
+                vloeren[vak] = self._vloeren(*self._midden(vak)) if 0 <= vak[0] < self.nx and 0 <= vak[1] < self.nz else []
+            return vloeren[vak]
+
+        def nummer(vak, hoogte):
+            if (vak, hoogte) not in nummers:
+                nummers[vak, hoogte] = len(self.knopen)
+                self.in_vak.setdefault(vak, []).append(len(self.knopen))
+                self.knopen.append((*self._midden(vak), hoogte))
+                rij.append((vak, hoogte))
+            return nummers[vak, hoogte]
+
+        def stap_naar(vak, hoogte):
+            """Op welke vloer kom je als je vanaf 'hoogte' dit vak in loopt? None = dat kan niet."""
+            onder = [h for h in vloeren_in(vak) if h <= hoogte + STAP]
+            if not onder:
+                return None
+            nieuw = max(onder)
+            if hoogte - nieuw > STAP:           # een val: is er niets wat in de weg zit?
+                x, z = self._midden(vak)
+                if self.in_blok(x, nieuw + STAP + 0.01, z, 0.3, hoogte - nieuw + 1.2):
+                    return None
+            return nieuw
+
+        rij = []
+        for plek in self.spawns[0] + self.spawns[1]:
+            vak = self._vak(*plek)
+            if 0 in vloeren_in(vak):
+                nummer(vak, 0)
+        for vak, hoogte in rij:                 # de rij groeit terwijl we hem aflopen
+            i, j = vak
+            recht = {(di, dj): stap_naar((i + di, j + dj), hoogte) for di, dj in ((1, 0), (-1, 0), (0, 1), (0, -1))}
+            uit = [(nummer((i + di, j + dj), h), 1) for (di, dj), h in recht.items() if h is not None]
+            vlak = {k for k, h in recht.items() if h is not None and abs(h - hoogte) <= STAP}
+            for di, dj in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+                if (di, 0) in vlak and (0, dj) in vlak:         # schuin mag alleen als je geen hoek afsnijdt
+                    h = stap_naar((i + di, j + dj), hoogte)
+                    if h is not None and abs(h - hoogte) <= STAP:
+                        uit.append((nummer((i + di, j + dj), h), 1.42))
+            self.buren.append(uit)
+
+    def _vloeren(self, x, z):
+        """Alle hoogtes in dit vak waarop een speler kan staan."""
+        hoogtes = sorted({0} | {doos[4] for doos in self.buurt(x, z)
+                                if doos[0] <= x <= doos[3] and doos[2] <= z <= doos[5] and doos[4] <= self.hoogste})
+        return [h for h in hoogtes
+                if not any(h < ander <= h + STAP + 0.01 for ander in hoogtes)
+                and not self.in_blok(x, h + STAP + 0.01, z, 0.42, 1.2)]
+
+    def _vrije_plekken(self):
+        """Plekken (x, z, hoogte) op een vloer. In Gun Game kom je daar binnen."""
+        return [(x, z, h) for (x, z, h) in self.knopen
+                if h in (0, self.verdieping) and not self.in_blok(x, h + 0.06, z, 0.4, 1.8)]
 
     def buurt(self, x, z):
         """De blokken in de buurt van deze plek."""
@@ -103,66 +170,57 @@ class Wereld:
     def _midden(self, vak):
         return ((vak[0] + 0.5) * self.vak - self.half_x, (vak[1] + 0.5) * self.vak - self.half_z)
 
-    def _hoogte(self, x, z):
-        """Hoe hoog is de vloer hier? (bijvoorbeeld bovenop een container)"""
-        hoogte = 0.0
-        for (x0, y0, z0, x1, y1, z1) in sorted(self.buurt(x, z), key=lambda d: d[1]):
-            if x0 <= x <= x1 and z0 <= z <= z1 and y0 <= hoogte + 0.01:
-                hoogte = max(hoogte, y1)
-        return hoogte
-
-    def _is_vrij(self, i, j):
-        x, z = self._midden((i, j))
-        hoogte = self.hoogtes[i][j]
-        return hoogte <= 2.7 and not self.in_blok(x, hoogte + STAP + 0.01, z, 0.42, 1.2)
-
-    def _dichtstbij_vrij(self, vak):
-        if self.vrij[vak[0]][vak[1]]:
-            return vak
-        for r in range(1, 14):
-            for i in range(vak[0] - r, vak[0] + r + 1):
-                for j in range(vak[1] - r, vak[1] + r + 1):
-                    if 0 <= i < self.nx and 0 <= j < self.nz and self.vrij[i][j]:
-                        return (i, j)
-        return vak
+    def _knoop_bij(self, x, z, y=0.0):
+        """De dichtstbijzijnde knoop, het liefst op dezelfde verdieping."""
+        i, j = self._vak(x, z)
+        beste, minst = None, 1e9
+        for r in range(14):
+            if r > minst:
+                break
+            for a in range(i - r, i + r + 1):
+                for b in range(j - r, j + r + 1) if abs(a - i) == r else (j - r, j + r):
+                    for knoop in self.in_vak.get((a, b), ()):
+                        punten = r + 4 * abs(self.knopen[knoop][2] - y)
+                        if punten < minst:
+                            beste, minst = knoop, punten
+        return beste
 
     def zoek_route(self, van, naar):
-        """Lijst met (x, z)-punten van 'van' naar 'naar'."""
-        vrij, hoogtes = self.vrij, self.hoogtes
-        start, doel = self._dichtstbij_vrij(self._vak(*van)), self._dichtstbij_vrij(self._vak(*naar))
+        """Lijst met (x, z, hoogte)-punten. 'van' en 'naar' zijn (x, z, hoogte)."""
+        start, doel = self._knoop_bij(*van), self._knoop_bij(*naar)
+        if start is None or doel is None:
+            return []
+        knopen, buren = self.knopen, self.buren
+        dx, dz, _ = knopen[doel]
+        kosten, vorige, klaar = {start: 0}, {}, set()
         open_lijst = [(0, start)]
-        kosten, vorige = {start: 0}, {}
         while open_lijst:
             _, nu = heapq.heappop(open_lijst)
             if nu == doel:
                 break
-            for di, dj, k in ((1, 0, 1), (-1, 0, 1), (0, 1, 1), (0, -1, 1),
-                              (1, 1, 1.42), (1, -1, 1.42), (-1, 1, 1.42), (-1, -1, 1.42)):
-                i, j = nu[0] + di, nu[1] + dj
-                if not (0 <= i < self.nx and 0 <= j < self.nz and vrij[i][j]):
-                    continue
-                if di and dj and not (vrij[nu[0]][j] and vrij[i][nu[1]]):
-                    continue
-                if hoogtes[i][j] - hoogtes[nu[0]][nu[1]] > STAP:      # te hoog om op te stappen
-                    continue
+            if nu in klaar:
+                continue
+            klaar.add(nu)
+            for ander, k in buren[nu]:
                 nieuw = kosten[nu] + k
-                if nieuw < kosten.get((i, j), 1e9):
-                    kosten[(i, j)] = nieuw
-                    vorige[(i, j)] = nu
-                    schatting = math.hypot(i - doel[0], j - doel[1])
-                    heapq.heappush(open_lijst, (nieuw + schatting, (i, j)))
+                if nieuw < kosten.get(ander, 1e9):
+                    kosten[ander] = nieuw
+                    vorige[ander] = nu
+                    x, z, _ = knopen[ander]
+                    heapq.heappush(open_lijst, (nieuw + math.hypot(x - dx, z - dz) / self.vak, ander))
         if doel not in kosten:
             return []
         route = [doel]
         while route[-1] in vorige:
             route.append(vorige[route[-1]])
         route.reverse()
-        return [self._midden(v) for v in route[1::2]] + [self._midden(doel)]
+        return [knopen[k] for k in route[1::2]] + [knopen[doel]]
 
 
 WERELDEN = {sleutel: Wereld(sleutel, kaart) for sleutel, kaart in kaarten.KAARTEN.items()}
 
 # Dit krijgt de browser om de maps te tekenen.
 VOOR_BROWSER = {sleutel: {"naam": kaarten.KAARTEN[sleutel]["naam"], "tekst": kaarten.KAARTEN[sleutel]["tekst"],
-                          "half": [w.half_x, w.half_z], "blokken": w.blokken, "props": w.props}
+                          "half": [w.half_x, w.half_z], "blokken": w.blokken, "props": w.props,
+                          "verdieping": w.verdieping}
                 for sleutel, w in WERELDEN.items()}

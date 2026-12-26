@@ -111,6 +111,8 @@ const blokkenDoek = (basis, voeg, bb, bh) => doek(512, 512, (g, b, h) => {
   vuil(g, b, h, 50, "30,25,20", 70); spikkel(g, b, h, 6000);
 });
 const effen = (basis, vlek, n = 9000) => doek(512, 512, (g, b, h) => { g.fillStyle = basis; g.fillRect(0, 0, b, h); vuil(g, b, h, 120, vlek, 70); vuil(g, b, h, 60, "255,245,215", 60); spikkel(g, b, h, n); });
+const glad = (basis) => doek(512, 512, (g, b, h) => { g.fillStyle = basis; g.fillRect(0, 0, b, h); spikkel(g, b, h, 5000); });      // strak geverfd
+const plafondplaten = () => doek(512, 512, (g, b, h) => { g.fillStyle = "#dcdcd4"; g.fillRect(0, 0, b, h); spikkel(g, b, h, 7000); g.strokeStyle = "rgba(90,95,90,.4)"; g.lineWidth = 4; for (let i = 0; i < 4; i++) for (let k = 0; k < 2; k++) g.strokeRect(i * 128, k * 256, 128, 256); });
 const blad = (basis, licht) => doek(512, 512, (g, b, h) => { g.fillStyle = basis; g.fillRect(0, 0, b, h); for (let i = 0; i < 5000; i++) { g.fillStyle = licht[i % licht.length]; g.beginPath(); g.ellipse(Math.random() * b, Math.random() * h, 5, 2.5, Math.random() * 3, 0, 7); g.fill(); } });
 const gras = () => doek(512, 512, (g, b, h) => { g.fillStyle = "#76904a"; g.fillRect(0, 0, b, h); vuil(g, b, h, 90, "60,70,20", 70); vuil(g, b, h, 60, "215,200,110", 60); for (let i = 0; i < 7000; i++) { g.fillStyle = ["rgba(60,85,30,.35)", "rgba(160,180,90,.3)"][i % 2]; g.fillRect(Math.random() * b, Math.random() * h, 1.5, 6); } });
 const tegels = () => doek(512, 512, (g, b, h) => { for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) { g.fillStyle = (i + k) % 2 ? "#d9d8cf" : "#cbcac0"; g.fillRect(i * 128, k * 128, 128, 128); g.strokeStyle = "rgba(90,90,85,.45)"; g.lineWidth = 3; g.strokeRect(i * 128, k * 128, 128, 128); } vuil(g, b, h, 40, "80,80,70", 60); });
@@ -138,6 +140,11 @@ const MATERIAAL = {
   hooi: () => [mat({ map: effen("#d3ab48", "120,80,10", 14000) }), 1.2], huis: () => [mat({ map: effen("#e6d8bb", "120,100,70") }), 4], dakpan: () => [mat({ map: blokkenDoek([170, 82, 56], "#6d3322", 64, 64) }), 2.5],
   heg: () => [mat({ map: blad("#2f5227", ["#3f6d33", "#4f8140", "#37602d"]) }), 1.6], tuinmuur: () => [mat({ map: steenDoek() }), 2.4],
   schap: () => [mat({ map: schapDoek() }), 0], plafond: () => [new THREE.MeshBasicMaterial({ map: betonDoek("#c9cbc4") }), 4], pilaar: () => [mat({ color: 0xd8d5c9 }), 0],
+  behang: () => [mat({ map: glad("#ddd3b8") }), 3], systeemplafond: () => [new THREE.MeshBasicMaterial({ map: plafondplaten() }), 4.8], traphout: () => [mat({ map: planken(["#9a6f42", "#8d6439"], "rgba(50,28,10,.55)") }), 2], flatvloer: () => [mat({ map: planken(["#b08a5c", "#a68053", "#b89465"], "rgba(60,35,15,.5)") }), 3], reling: () => [mat({ color: 0xc9d0cc, metalness: 0.3, roughness: 0.5 }), 0],
+  lift: () => [mat({ map: betonDoek("#8f9c9e") }), 3.3],
+  gevel: () => [mat({ map: glad("#cfd6d3") }), 5], wit: () => [mat({ map: glad("#e7e4d8") }), 4], tegelvloer: () => [mat({ map: tegels() }), 4], slurf: () => [mat({ map: glad("#b9c4c4") }), 3], vleugel: () => [mat({ color: 0xe6e8e2 }), 0],
+  kasteelmuur: () => [mat({ map: blokkenDoek([157, 152, 140], "#77736a", 128, 64) }), 2.8], kasteelvloer: () => [mat({ map: blokkenDoek([138, 134, 124], "#6a675f", 128, 128) }), 3], houtvloer: () => [mat({ map: planken(["#8f6a42", "#85613a"], "rgba(35,20,8,.6)") }), 3], brug: () => [mat({ map: planken(["#94703f", "#87653a"], "rgba(35,20,8,.7)") }), 2.4],
+  balustrade: () => [mat({ map: planken(["#7a5733", "#6f4e2d"], "rgba(30,15,5,.6)") }), 1.6], balk: () => [mat({ color: 0x6b4a2c }), 0],
 };
 const kast = {};
 const materiaal = (soort) => (kast[soort] ??= MATERIAAL[soort]());
@@ -162,7 +169,12 @@ const SFEER = {
   boerderij: { grond: gras, tegel: 5, mist: 0xe6dcb8, zon: 3.2, lucht: 1.7, rand: 1.7, draai: [27, 10, 19], randMat: () => [mat({ map: planken(["#8a6438", "#7c5930", "#93703f"], "rgba(30,15,5,.6)") }), 3] },
   supermarkt: { grond: tegels, tegel: 4, mist: 0xe9ebe2, zon: 1.1, lucht: 2.5, binnen: true, rand: 5, draai: [15, 3.4, 9], randMat: () => [mat({ map: effen("#dfe3d6", "120,130,120") }), 5] },
   dorp: { grond: () => blokkenDoek([158, 150, 138], "#7a7468", 64, 64), tegel: 4, mist: 0xe3d9c2, zon: 3.1, lucht: 1.75, rand: 3, draai: [40, 15, 26], randMat: () => [mat({ map: steenDoek() }), 2.4] },
+  flat: { grond: () => planken(["#a8875f", "#9e7d55", "#b08f66"], "rgba(60,35,15,.5)"), tegel: 4, mist: 0xe4dfd0, zon: 1.3, lucht: 2.2, binnen: true, rand: 6.6, draai: [4.8, 5.4, 10], randMat: () => [mat({ map: glad("#c9d2c4") }), 4] },
+  vliegveld: { grond: () => betonDoek("#a3a6a2"), tegel: 6, mist: 0xdfe3dd, zon: 2.4, lucht: 2.1, rand: 5, draai: [46, 17, 34], randMat: () => [mat({ map: golfplaat("#8fa3a8", "") }), 5] },
+  kasteel: { grond: gras, tegel: 5, mist: 0xe3dcc4, zon: 3.1, lucht: 1.75, rand: 5, draai: [44, 18, 30], randMat: () => materiaal("kasteelmuur") },
 };
+// Vloeren van een verdieping krijgen aan de onderkant een licht plafond met lampen
+const VERDIEPVLOER = new Set(["flatvloer", "tegelvloer"]);
 
 export function bouwWereld(id, kaart) {
   const wereld = new THREE.Group(), sfeer = SFEER[id], [hx, hz] = kaart.half, perMat = new Map(), props = {}, vast = [];
@@ -178,6 +190,7 @@ export function bouwWereld(id, kaart) {
     } else if (soort === "rand") doe(soort, rand, b, sfeer.rand, d, x, y, z);
     else {
       doe(soort, materiaal(soort), b, h, d, x, y, z);
+      if (VERDIEPVLOER.has(soort)) { doe("plafond", materiaal("systeemplafond"), b, 0.01, d, x, y - 0.012, z); hangLampen(wereld, x, z, b, d, y - 0.05); }
       if (soort === "dakpan") {          // schuin dak bovenop de platte plaat
         const dak = new THREE.CylinderGeometry(0.12, Math.SQRT1_2, 1, 4).toNonIndexed(); dak.rotateY(Math.PI / 4); dak.scale(b, 2.4, d); dak.translate(x, y + h + 1.2, z); dak.computeVertexNormals(); perMat.get(materiaal(soort)[0]).push({ geo: dak });
       }
@@ -211,6 +224,7 @@ const bomen = (T, t, n, binnen, buiten) => {       // bomen in een ring om de ma
     T.C(0x6b4a2c, 0.25 * s, 0.4 * s, 4 * s, x, 2 * s, z, 0, 0, 0, 7); T.B([0x4f7f3c, 0x5b8f45, 0x6b8f3f][i % 3], 2.2 * s, x, 4.6 * s, z, 1, 8); T.B(0x5b8f45, 1.5 * s, x + s, 5.8 * s, z + 0.6 * s, 1, 7);
   }
 };
+const WITLAK = 0xf0eee2;
 const INRICHTING = {
   haven(wereld) {
     const steel = materiaal("trap")[0], lijn = (x, z, b, d, kleur) => vlak(wereld, x, z, b, d, mat({ color: kleur, transparent: true, opacity: 0.75 }));
@@ -274,7 +288,72 @@ const INRICHTING = {
       T.D(0xb39a7a, 7, 22, 7, 14, 11, -52); T.C(0x4b5a60, 0.1, 5.4, 13, 14, 28.5, -52, 0, Math.PI / 4, 0, 4); T.D(0xeae6da, 3, 3, 7.2, 14, 18, -52);
     });
   },
+  flat(wereld, hx, hz) {
+    hangLampen(wereld, 0, 0, 2 * hx, 2 * hz, 6.45);
+    samen(wereld, (T) => {
+      for (const s of [-1, 1]) {
+        for (const y of [1.65, 5.1]) {       // ramen met uitzicht in de buitenmuren
+          for (const x of [-17.6, -10.4, 0, 10.4, 17.6]) { T.D(WITLAK, 2.5, 1.5, 0.06, x, y, s * (hz - 0.02)); T.D(0x9fd0de, 2.26, 1.26, 0.08, x, y, s * (hz - 0.02)); T.D(0xc7dfb8, 2.26, 0.3, 0.09, x, y - 0.48, s * (hz - 0.02)); T.D(WITLAK, 0.07, 1.3, 0.1, x, y, s * (hz - 0.02)); }
+          T.D(WITLAK, 0.06, 1.5, 2.1, s * (hx - 0.02), y, 0); T.D(0x9fd0de, 0.08, 1.26, 1.86, s * (hx - 0.02), y, 0);
+        }
+        for (const y of [0, 3.5]) {          // liftdeuren met een knopje en een lampje
+          T.D(0x5d676b, 1.7, 2.25, 0.04, 0, y + 1.13, s * 1.31); for (const x of [-0.38, 0.38]) T.D(0xb4babb, 0.73, 2.1, 0.06, x, y + 1.05, s * 1.31);
+          T.D(0x24292b, 0.14, 0.26, 0.05, 1.05, y + 1.2, s * 1.31); T.D(0xf0b520, 0.4, 0.16, 0.05, 0, y + 2.45, s * 1.31);
+          T.D(0x2a66a8, 0.04, 0.9, 0.9, s * 1.32, y + 1.7, 0); T.D(0xffffff, 0.05, 0.5, y ? 0.16 : 0.12, s * 1.33, y + 1.7, y ? -0.16 : 0); if (y) T.D(0xffffff, 0.05, 0.5, 0.16, s * 1.33, y + 1.7, 0.16);
+        }
+      }
+    });
+  },
+  vliegveld(wereld, hx) {
+    hangLampen(wereld, 0, 0, 2 * hx, 27, 7.45);
+    vlak(wereld, 0, 0, 2 * hx, 27.7, materiaal("tegelvloer")[0], 0.012);
+    const geel = mat({ color: 0xf0b520 }), wit = mat({ color: 0xeef0ea });
+    for (const s of [-1, 1]) {               // strepen op het platform
+      vlak(wereld, s * -21, s * -22.2, 34, 0.18, geel, 0.012); vlak(wereld, s * 20, s * -20.2, 40, 0.18, wit, 0.012); vlak(wereld, 0, s * -15.6, 2 * hx, 0.12, wit, 0.012);
+    }
+    omgeving(wereld, gras(), 7);
+    samen(wereld, (T) => {
+      for (const s of [-1, 1]) {
+        T.D(0x2a66a8, 24, 0.7, 0.08, s * 6, 7.0, s * -13.8); T.D(0x2a66a8, 9, 1.2, 0.3, s * -20, 6.7, s * -14.35); T.D(0xeae6da, 6, 0.4, 0.34, s * -20, 6.7, s * -14.35);
+        [[-10.6, 0xee6c1c], [-7.4, 0xee6c1c], [-4.2, 0xee6c1c]].forEach(([x, k]) => { T.D(k, 1.6, 0.4, 0.06, s * x, 2.75, s * -10); T.D(0xeae6da, 1, 0.1, 0.08, s * x, 2.75, s * -10); for (const q of [-0.6, 0.6]) T.D(0x8d979b, 0.02, 0.4, 0.02, s * x + q, 3.05, s * -10); });
+        for (const [x, z, l] of [[-7.5, 6.2, 11], [-7.5, -6.2, 11]]) T.D(0xee6c1c, l, 0.3, 0.02, s * x, 3.35, s * z + (z > 0 ? -0.21 : 0.21) * s);
+        // landingsbaan, hangars en vliegtuigen in de verte
+        T.D(0x6c6f6d, 420, 0.05, 26, 0, 0, s * 78); for (let i = -8; i <= 8; i++) T.D(0xeef0ea, 12, 0.07, 0.8, i * 24, 0.01, s * 78);
+        for (let i = 0; i < 4; i++) { const x = -75 + i * 48, z = s * (112 + i % 2 * 8); T.D([0xb9c4c4, 0x8fa3a8][i % 2], 34, 12, 20, x, 6, z); T.C(0x6d7a7c, 10, 10, 34, x, 12, z, 0, 0, Math.PI / 2, 24); T.D(0x35474c, 24, 9, 20.4, x, 4.5, z); }
+        T.C(0xf0f1ec, 2, 2, 28, s * 50, 3.6, s * 62, 0, 0, Math.PI / 2, 18); T.D(0xf0f1ec, 5, 0.4, 30, s * 50, 3, s * 62); T.D(0x2a66a8, 4, 6, 0.5, s * 62, 8, s * 62);
+      }
+      T.C(0xd8d5c9, 2.2, 3, 30, 70, 15, -46, 0, 0, 0, 14); T.C(0x24343a, 5.4, 4, 4.4, 70, 32, -46, 0, 0, 0, 10); T.C(0xd8d5c9, 5.8, 5.8, 0.8, 70, 34.5, -46, 0, 0, 0, 10); T.C(0xc93a28, 0.15, 0.15, 8, 70, 38, -46, 0, 0, 0, 6);
+    });
+  },
+  kasteel(wereld, hx, hz) {
+    lampen(wereld, [[-6.6, 0.6], [6.6, -0.6]], 3.14, 16);
+    const aarde = mat({ map: effen("#a08660", "75,55,30") }), steen = materiaal("kasteelvloer")[0], plaat = (x, z, b, d, m) => { for (const k of [-1, 1]) vlak(wereld, k * x, k * z, b, d, m, m === steen ? 0.016 : 0.01); };
+    vlak(wereld, 0, 0, 21.6, 15.6, steen, 0.016); plaat(-25.5, 12.5, 10.8, 8.8, steen); plaat(-24, -14, 7.8, 5.8, aarde); plaat(-25, 0, 27, 3.4, aarde); plaat(-1.5, -15.5, 3.4, 15, aarde); plaat(-15, -6, 3.2, 28, aarde);
+    omgeving(wereld, gras(), 6);
+    const grijs = [], K = (b, h, d, x, y, z) => { const g = doosGeo(b, h, d, 2.8); g.translate(x, y + h / 2, z); grijs.push({ geo: g }); };
+    for (const s of [-1, 1]) {               // kantelen op de buitenmuur en op de burcht, en torens op de hoeken
+      for (let x = -hx + 1; x < hx; x += 2.4) K(1.2, 0.8, 0.5, x, 5, s * (hz + 0.25)); for (let z = -hz + 1; z < hz; z += 2.4) K(0.5, 0.8, 1.2, s * (hx + 0.25), 5, z);
+      for (let x = -10.9; x < 11.5; x += 2.18) K(1.1, 1.1, 0.6, x, 6.9, s * 8.25); for (let z = -6.2; z < 7; z += 2.07) K(0.6, 1.1, 1.1, s * 11.25, 6.9, z);
+      for (const k of [-1, 1]) { K(6, 11, 6, s * (hx + 3.6), 0, k * (hz + 3.6)); for (const [a, b] of [[-2.4, -2.4], [0, -2.4], [2.4, -2.4], [-2.4, 0], [2.4, 0], [-2.4, 2.4], [0, 2.4], [2.4, 2.4]]) K(1.2, 1, 1.2, s * (hx + 3.6) + a, 11, k * (hz + 3.6) + b); }
+    }
+    const muren = new THREE.Mesh(voegSamen(grijs), materiaal("kasteelmuur")[0]); muren.castShadow = muren.receiveShadow = true; wereld.add(muren);
+    const t = willekeurig(23);
+    samen(wereld, (T) => {
+      bomen(T, t, 54, 46, 100);
+      for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283 + 0.2, r = 190 + t() * 40; T.B([0x7f9a5a, 0x8ba566, 0x748f52][i % 3], 60 + t() * 30, Math.cos(a) * r, -14, Math.sin(a) * r, 0.55, 14); }
+      for (const s of [-1, 1]) {             // vlaggen op de burcht en de torens
+        T.C(0x6b4a2c, 0.07, 0.07, 5, s * 9.6, 9.4, s * 6.8, 0, 0, 0, 8); T.D(TEAMKLEUR[s < 0 ? 0 : 1], 2.4, 1.3, 0.05, s * 9.6 + 1.25, 11.1, s * 6.8);
+        for (const k of [-1, 1]) { const x = s * (hx + 3.6), z = k * (hz + 3.6); T.C(0x6b4a2c, 0.08, 0.08, 6, x, 14, z, 0, 0, 0, 8); T.D(TEAMKLEUR[s < 0 ? 0 : 1], 2.6, 1.4, 0.05, x + 1.35, 16.1, z); }
+      }
+    });
+  },
 };
+const lichtMat = new THREE.MeshBasicMaterial({ color: 0xfffdf0 });
+function hangLampen(wereld, x, z, b, d, y) {      // rijen lichtbakken onder een plafond, zonder echte lampen: dat blijft snel op een telefoon
+  const nx = Math.floor(b / 5), nz = Math.max(1, Math.floor(d / 5)), delen = []; if (d < 1.4) return;
+  for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) { const g = new THREE.BoxGeometry(1.7, 0.06, 0.35); g.translate(x + ((i + 0.5) / nx - 0.5) * b, y, z + ((k + 0.5) / nz - 0.5) * d); delen.push({ geo: g }); }
+  if (delen.length) wereld.add(new THREE.Mesh(voegSamen(delen), lichtMat));
+}
 function lampen(wereld, plekken, y, kracht = 28) {
   for (const [x, z] of plekken) {
     const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.25), new THREE.MeshBasicMaterial({ color: 0xfff2cf })); lamp.position.set(x, y, z); wereld.add(lamp);
@@ -330,13 +409,20 @@ export function maakLucht(scene) {
 // ---------- wapens (loop wijst naar -z) ----------
 const M = (kleur, metal = 0.55, ruw = 0.45) => new THREE.MeshStandardMaterial({ color: kleur, metalness: metal, roughness: ruw });
 const zwart = M(0x23282b), grijs = M(0x555d60), zand = M(0xa68d62, 0.15, 0.7), groen = M(0x4c5a41, 0.15, 0.7), hout = M(0x7b4d2b, 0.05, 0.6), rood = M(0xd8432b, 0.2, 0.5), chroom = M(0xb4babb, 0.85, 0.25);
+const geel = M(0xe0a92c, 0.2, 0.5), messing = M(0xc79a45, 0.8, 0.3), rook = new THREE.MeshStandardMaterial({ color: 0x3a4a50, metalness: 0.1, roughness: 0.25, transparent: true, opacity: 0.55 });
 const lens = new THREE.MeshStandardMaterial({ color: 0x4bb3c9, metalness: 0.9, roughness: 0.1, emissive: 0x123b44 });
 
-export function maakWapen(id) {
-  const g = new THREE.Group();
+const kijkbuis = new THREE.MeshStandardMaterial({ color: 0x1c2124, metalness: 0.4, roughness: 0.6, side: THREE.DoubleSide });
+const kijkglas = new THREE.MeshBasicMaterial({ color: 0x8fd4e0, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide });
+const GRIPPLEK = { wolf: -0.17, horzel: -0.08, otter: -0.03 };      // deze hebben zelf al een greepje voorop
+const PISTOLEN = new Set(["p9", "klap", "spin", "hamer"]);
+
+// opzet = { vizier: "geen" | "0.5x" | "1x" | "1.5x", extra: ["demper", ...] }, of niets voor het gewone wapen
+export function maakWapen(id, opzet) {
+  const g = new THREE.Group(), eigen = [];       // eigen = het vizier dat al op het wapen zit
   const D = (b, h, d, x, y, z, m = zwart, rx = 0) => { const k = new THREE.Mesh(new THREE.BoxGeometry(b, h, d), m); k.position.set(x, y, z); k.rotation.x = rx; g.add(k); return k; };
   const C = (r, l, x, y, z, m = zwart, r2 = r) => { const k = new THREE.Mesh(new THREE.CylinderGeometry(r, r2, l, 14), m); k.rotation.x = Math.PI / 2; k.position.set(x, y, z); g.add(k); return k; };
-  const R = (r, x, y, z) => { const k = new THREE.Mesh(new THREE.TorusGeometry(r, 0.006, 8, 24), zwart); k.position.set(x, y, z); g.add(k); };
+  const R = (r, x, y, z) => { const k = new THREE.Mesh(new THREE.TorusGeometry(r, 0.006, 8, 24), zwart); k.position.set(x, y, z); g.add(k); eigen.push(k); };
   let mond = -0.7, vizier = 0.12, magazijn;
   if (id === "vk7") {
     D(0.055, 0.085, 0.36, 0, 0, 0, zand); D(0.05, 0.03, 0.34, 0, 0.055, -0.02, grijs); D(0.06, 0.065, 0.26, 0, 0.005, -0.3, zwart);
@@ -351,6 +437,30 @@ export function maakWapen(id) {
     C(0.024, 0.17, 0, 0.01, -0.32, zwart); magazijn = D(0.032, 0.24, 0.045, 0, -0.15, -0.09, grijs, 0.08); D(0.036, 0.12, 0.05, 0, -0.095, 0.09, zwart, -0.25);
     D(0.012, 0.012, 0.2, 0.02, 0.02, 0.22, grijs); D(0.012, 0.012, 0.2, -0.02, 0.02, 0.22, grijs); D(0.05, 0.1, 0.02, 0, -0.01, 0.32, zwart);
     D(0.036, 0.02, 0.05, 0, 0.055, 0.02, grijs); R(0.024, 0, 0.09, 0.02); g.userData.stip = [0, 0.09, 0.02]; vizier = 0.09; mond = -0.42;
+  } else if (id === "horzel") {        // blokvormig pistoolmitrailleurtje, magazijn door de greep
+    D(0.056, 0.085, 0.24, 0, 0.005, -0.03, grijs); D(0.05, 0.02, 0.22, 0, 0.056, -0.03, zwart); D(0.044, 0.05, 0.05, 0, 0.0, -0.17, zwart); C(0.014, 0.07, 0, 0.012, -0.225, zwart);
+    magazijn = D(0.03, 0.25, 0.05, 0, -0.16, 0.02, zwart, -0.06); D(0.042, 0.11, 0.064, 0, -0.085, 0.02, zwart, -0.06); D(0.034, 0.09, 0.035, 0, -0.07, -0.15, geel, 0.12); D(0.058, 0.014, 0.1, 0, 0.012, -0.03, geel);
+    for (const x of [-0.02, 0.02]) D(0.01, 0.01, 0.19, x, 0.03, 0.18, zwart); D(0.05, 0.1, 0.018, 0, -0.005, 0.275, zwart); D(0.034, 0.02, 0.05, 0, 0.07, -0.02, zwart); R(0.023, 0, 0.105, -0.02); g.userData.stip = [0, 0.105, -0.02]; vizier = 0.105; mond = -0.27;
+  } else if (id === "fret") {          // met een dikke demper
+    D(0.05, 0.08, 0.3, 0, 0, 0, zwart); D(0.054, 0.056, 0.15, 0, 0, -0.21, groen); C(0.028, 0.24, 0, 0.01, -0.4, zwart); C(0.03, 0.014, 0, 0.01, -0.3, grijs); C(0.03, 0.014, 0, 0.01, -0.5, grijs);
+    magazijn = D(0.032, 0.2, 0.05, 0, -0.13, -0.09, zwart, 0.16); D(0.036, 0.12, 0.05, 0, -0.095, 0.1, groen, -0.28); D(0.03, 0.036, 0.14, 0, 0.004, 0.21, grijs); D(0.044, 0.11, 0.05, 0, -0.02, 0.3, groen);
+    D(0.036, 0.022, 0.06, 0, 0.05, -0.02, grijs); R(0.024, 0, 0.088, -0.02); g.userData.stip = [0, 0.088, -0.02]; vizier = 0.088; mond = -0.53;
+  } else if (id === "otter") {         // plat magazijn van 50 kogels, bovenop het wapen
+    D(0.056, 0.09, 0.44, 0, -0.005, 0.03, zand); D(0.06, 0.05, 0.12, 0, -0.045, -0.13, zwart); C(0.013, 0.12, 0, 0.01, -0.25, zwart); C(0.019, 0.04, 0, 0.01, -0.31, grijs);
+    magazijn = D(0.044, 0.028, 0.34, 0, 0.055, 0.0, rook); for (let i = 0; i < 9; i++) { const p = D(0.034, 0.02, 0.012, 0, 0.0025, -0.14 + i * 0.034, messing); g.remove(p); magazijn.add(p); }
+    D(0.036, 0.11, 0.05, 0, -0.095, 0.06, zwart, -0.25); D(0.032, 0.09, 0.04, 0, -0.095, -0.12, zwart, 0.2); D(0.052, 0.13, 0.05, 0, -0.03, 0.27, zwart); D(0.03, 0.03, 0.05, 0, 0.08, 0.03, zwart); R(0.024, 0, 0.118, 0.03); g.userData.stip = [0, 0.118, 0.03]; vizier = 0.118; mond = -0.34;
+  } else if (id === "bunzing") {       // ouderwets, met hout en een rond geperforeerd loophuis
+    C(0.027, 0.32, 0, 0.012, 0, zwart); D(0.046, 0.05, 0.3, 0, -0.024, 0.04, hout); C(0.024, 0.2, 0, 0.012, -0.25, grijs); for (let i = 0; i < 5; i++) C(0.0255, 0.012, 0, 0.012, -0.18 - i * 0.034, zwart); C(0.013, 0.05, 0, 0.012, -0.37, zwart);
+    magazijn = D(0.03, 0.21, 0.048, 0, -0.14, -0.1, grijs, 0.1); D(0.038, 0.11, 0.05, 0, -0.085, 0.14, hout, -0.5); D(0.044, 0.1, 0.22, 0, -0.045, 0.27, hout, 0.12); D(0.03, 0.012, 0.012, 0.035, 0.02, -0.03, chroom);
+    D(0.008, 0.028, 0.01, 0, 0.048, -0.33, zwart); for (const x of [-0.012, 0.012]) D(0.009, 0.026, 0.012, x, 0.048, 0.06, zwart); vizier = 0.066; mond = -0.4;
+  } else if (id === "lynx") {          // slank en lang, met een kleine kijker
+    D(0.05, 0.08, 0.34, 0, 0, 0, grijs); D(0.054, 0.056, 0.32, 0, 0.004, -0.33, zand); for (let i = 0; i < 6; i++) D(0.058, 0.02, 0.022, 0, 0.006, -0.21 - i * 0.048, zwart); C(0.012, 0.22, 0, 0.012, -0.59, zwart); C(0.019, 0.08, 0, 0.012, -0.73, grijs);
+    magazijn = D(0.034, 0.18, 0.07, 0, -0.12, -0.08, zand, 0.18); D(0.036, 0.12, 0.05, 0, -0.095, 0.12, zwart, -0.3); D(0.03, 0.034, 0.2, 0, 0.012, 0.25, zwart); D(0.044, 0.12, 0.09, 0, -0.018, 0.35, zand); D(0.03, 0.08, 0.035, 0, -0.065, -0.36, zwart);
+    D(0.036, 0.022, 0.12, 0, 0.05, -0.02, zwart); eigen.push(C(0.021, 0.11, 0, 0.088, -0.03, zwart), C(0.018, 0.004, 0, 0.088, -0.087, lens)); R(0.024, 0, 0.138, -0.02); g.userData.stip = [0, 0.138, -0.02]; vizier = 0.138; mond = -0.77;
+  } else if (id === "wolf") {          // magazijn achter de greep, daardoor lekker kort
+    D(0.056, 0.1, 0.5, 0, -0.005, 0.1, groen); D(0.05, 0.03, 0.34, 0, 0.056, 0.02, zwart); D(0.06, 0.07, 0.16, 0, -0.005, -0.22, zwart); C(0.013, 0.14, 0, 0.01, -0.36, grijs); C(0.021, 0.06, 0, 0.01, -0.44, zwart);
+    magazijn = D(0.036, 0.18, 0.075, 0, -0.13, 0.22, zwart, 0.16); D(0.036, 0.12, 0.05, 0, -0.1, 0.03, zwart, -0.25); D(0.06, 0.13, 0.03, 0, -0.012, 0.36, zwart); D(0.032, 0.09, 0.035, 0, -0.075, -0.24, zwart, 0.1);
+    D(0.04, 0.025, 0.07, 0, 0.08, 0.0, zwart); R(0.027, 0, 0.122, 0.0); g.userData.stip = [0, 0.122, 0.0]; vizier = 0.122; mond = -0.48;
   } else if (id === "valk") {
     D(0.055, 0.075, 0.5, 0, 0, 0.02, groen); D(0.05, 0.045, 0.3, 0, -0.01, -0.34, groen); C(0.015, 0.62, 0, 0.018, -0.74, zwart); D(0.05, 0.035, 0.09, 0, 0.018, -1.06, zwart);
     magazijn = D(0.04, 0.1, 0.1, 0, -0.08, -0.05, zwart); D(0.038, 0.12, 0.05, 0, -0.09, 0.17, groen, -0.35); D(0.05, 0.13, 0.2, 0, -0.02, 0.36, groen); D(0.045, 0.03, 0.14, 0, 0.06, 0.33, zwart);
@@ -360,14 +470,14 @@ export function maakWapen(id) {
   } else if (id === "beer") {
     D(0.075, 0.12, 0.42, 0, 0, 0, groen); D(0.08, 0.03, 0.3, 0, 0.07, 0, zwart); C(0.024, 0.42, 0, 0.02, -0.42, grijs); for (let i = 0; i < 6; i++) C(0.029, 0.015, 0, 0.02, -0.26 - i * 0.055, zwart); C(0.028, 0.08, 0, 0.02, -0.66, zwart);
     magazijn = D(0.13, 0.15, 0.16, -0.03, -0.13, -0.06, groen); D(0.04, 0.12, 0.05, 0, -0.11, 0.15, zwart, -0.3); D(0.055, 0.12, 0.2, 0, -0.02, 0.31, zwart); D(0.02, 0.05, 0.16, 0, 0.11, -0.12, zwart);
-    D(0.01, 0.22, 0.01, 0.05, -0.1, -0.5, grijs, 0.4); D(0.01, 0.22, 0.01, -0.05, -0.1, -0.5, grijs, 0.4); D(0.04, 0.02, 0.05, 0, 0.09, 0.08, zwart); R(0.03, 0, 0.165, 0.08); D(0.012, 0.035, 0.03, 0, 0.12, 0.08, zwart); g.userData.stip = [0, 0.165, 0.08]; vizier = 0.165;
+    D(0.01, 0.22, 0.01, 0.05, -0.1, -0.5, grijs, 0.4); D(0.01, 0.22, 0.01, -0.05, -0.1, -0.5, grijs, 0.4); D(0.04, 0.02, 0.05, 0, 0.09, 0.08, zwart); R(0.03, 0, 0.165, 0.08); eigen.push(D(0.012, 0.035, 0.03, 0, 0.12, 0.08, zwart)); g.userData.stip = [0, 0.165, 0.08]; vizier = 0.165;
   } else if (id === "ram") {
     D(0.055, 0.085, 0.28, 0, 0, 0, zwart); C(0.021, 0.52, 0, 0.022, -0.38, zwart); C(0.018, 0.44, 0, -0.022, -0.34, grijs); magazijn = D(0.056, 0.05, 0.17, 0, -0.022, -0.34, hout);
     D(0.04, 0.12, 0.05, 0, -0.07, 0.15, hout, -0.5); D(0.05, 0.11, 0.24, 0, -0.045, 0.29, hout, 0.12); D(0.008, 0.02, 0.01, 0, 0.052, -0.62, rood); D(0.03, 0.014, 0.05, 0, 0.05, 0.08, grijs); vizier = 0.075; mond = -0.66;
   } else if (id === "havik") {
     D(0.052, 0.08, 0.38, 0, 0, 0, grijs); D(0.056, 0.055, 0.32, 0, 0.004, -0.34, hout); C(0.013, 0.28, 0, 0.014, -0.62, zwart); C(0.021, 0.08, 0, 0.014, -0.78, grijs);
     magazijn = D(0.036, 0.13, 0.085, 0, -0.095, -0.08, zwart, 0.1); D(0.038, 0.12, 0.05, 0, -0.09, 0.14, hout, -0.35); D(0.046, 0.1, 0.24, 0, -0.025, 0.31, hout, 0.08); D(0.046, 0.03, 0.12, 0, 0.045, 0.3, zwart);
-    D(0.04, 0.025, 0.1, 0, 0.055, -0.04, zwart); C(0.024, 0.13, 0, 0.098, -0.04, zwart); C(0.021, 0.004, 0, 0.098, -0.107, lens); R(0.024, 0, 0.098, 0.03); R(0.024, 0, 0.148, -0.03); g.userData.stip = [0, 0.148, -0.03]; vizier = 0.148; mond = -0.82;
+    D(0.04, 0.025, 0.1, 0, 0.055, -0.04, zwart); eigen.push(C(0.024, 0.13, 0, 0.098, -0.04, zwart), C(0.021, 0.004, 0, 0.098, -0.107, lens)); R(0.024, 0, 0.098, 0.03); R(0.024, 0, 0.148, -0.03); g.userData.stip = [0, 0.148, -0.03]; vizier = 0.148; mond = -0.82;
   } else if (id === "kraker") {
     D(0.052, 0.08, 0.34, 0, 0, 0, zwart); D(0.048, 0.03, 0.26, 0, 0.05, 0.02, grijs); D(0.056, 0.06, 0.2, 0, 0, -0.27, hout); C(0.015, 0.2, 0, 0.045, -0.26, zwart); C(0.012, 0.3, 0, 0.012, -0.5, grijs); C(0.02, 0.07, 0, 0.012, -0.64, zwart);
     magazijn = D(0.036, 0.13, 0.08, 0, -0.095, -0.1, rood, 0.3); const punt = D(0.035, 0.1, 0.07, 0, -0.1, -0.035, rood, 0.35); g.remove(punt); magazijn.add(punt);
@@ -396,13 +506,18 @@ export function maakWapen(id) {
     for (let i = 0; i < 4; i++) C(id === "walrus" ? 0.04 : 0.028, 0.014, 0, 0.02, -0.44 - i * 0.05, zwart); mond = -0.42 - l; C(0.03, 0.08, 0, 0.02, mond + 0.03, zwart);
     if (id === "zwijn") { magazijn = C(0.095, 0.08, 0, -0.14, -0.06, grijs); magazijn.rotation.set(0, 0, Math.PI / 2); } else magazijn = D(id === "stier" ? 0.17 : 0.1, id === "stier" ? 0.18 : 0.15, id === "stier" ? 0.2 : 0.14, id === "stier" ? -0.04 : 0, -0.15, -0.06, id === "stier" ? groen : zwart);
     D(0.04, 0.12, 0.05, 0, -0.11, 0.15, zwart, -0.3); D(0.056, 0.13, 0.2, 0, -0.02, 0.31, id === "walrus" ? hout : m); for (const x of [-0.05, 0.05]) D(0.011, 0.22, 0.011, x, -0.1, -0.5, grijs, 0.4);
-    D(0.04, 0.02, 0.05, 0, 0.1, 0.06, zwart); D(0.012, 0.035, 0.03, 0, 0.12, 0.06, zwart); R(0.03, 0, 0.165, 0.06); g.userData.stip = [0, 0.165, 0.06]; vizier = 0.165;
+    D(0.04, 0.02, 0.05, 0, 0.1, 0.06, zwart); eigen.push(D(0.012, 0.035, 0.03, 0, 0.12, 0.06, zwart)); R(0.03, 0, 0.165, 0.06); g.userData.stip = [0, 0.165, 0.06]; vizier = 0.165;
   } else if (id === "spin") {
     D(0.036, 0.05, 0.22, 0, 0.02, -0.04, zwart); D(0.034, 0.03, 0.16, 0, -0.016, -0.03, rood); magazijn = D(0.03, 0.2, 0.045, 0, -0.12, 0.04, grijs, -0.15); C(0.013, 0.06, 0, 0.022, -0.17, grijs); D(0.012, 0.012, 0.14, 0, 0.02, 0.13, grijs); D(0.012, 0.07, 0.012, 0, -0.005, 0.2, grijs);
     D(0.006, 0.012, 0.01, 0, 0.05, -0.14, rood); for (const x of [-0.011, 0.011]) D(0.008, 0.012, 0.01, x, 0.05, 0.05, zwart); vizier = 0.064; mond = -0.2;
   } else if (id === "hamer") {
     D(0.044, 0.06, 0.26, 0, 0.022, -0.06, chroom); D(0.04, 0.032, 0.2, 0, -0.022, -0.05, grijs); magazijn = D(0.04, 0.13, 0.058, 0, -0.085, 0.045, zwart, -0.2); C(0.013, 0.03, 0, 0.026, -0.2, zwart); for (let i = 0; i < 4; i++) D(0.046, 0.04, 0.005, 0, 0.025, 0.02 + i * 0.012, grijs);
     D(0.006, 0.014, 0.01, 0, 0.058, -0.17, rood); for (const x of [-0.012, 0.012]) D(0.009, 0.014, 0.01, x, 0.058, 0.05, zwart); D(0.01, 0.03, 0.05, 0, -0.05, -0.03, zwart); vizier = 0.074; mond = -0.22;
+  } else if (id === "werper") {
+    D(0.055, 0.08, 0.3, 0, 0, 0.02, groen); C(0.04, 0.34, 0, 0.012, -0.36, zwart); C(0.046, 0.03, 0, 0.012, -0.53, grijs); D(0.05, 0.035, 0.2, 0, -0.045, -0.32, groen);
+    magazijn = C(0.075, 0.15, 0, -0.005, -0.11, grijs); for (let i = 0; i < 6; i++) C(0.02, 0.156, Math.cos(i * 1.047) * 0.05, Math.sin(i * 1.047) * 0.05 - 0.005, -0.11, zwart);
+    D(0.038, 0.12, 0.05, 0, -0.095, 0.11, zwart, -0.3); D(0.03, 0.04, 0.16, 0, 0, 0.24, grijs); D(0.05, 0.12, 0.05, 0, -0.02, 0.34, zwart);
+    D(0.036, 0.03, 0.05, 0, 0.055, 0.04, zwart); R(0.027, 0, 0.115, 0.04); g.userData.stip = [0, 0.115, 0.04]; vizier = 0.115; mond = -0.55;
   } else if (id === "mes") {
     const lem = D(0.007, 0.036, 0.19, 0, 0.01, -0.15, chroom); D(0.007, 0.024, 0.04, 0, 0.004, -0.262, chroom, 0.35); D(0.003, 0.012, 0.15, 0.003, 0.016, -0.15, grijs); D(0.02, 0.06, 0.012, 0, 0.006, -0.05, zwart);
     magazijn = D(0.026, 0.034, 0.12, 0, 0, 0.012, groen); lem.castShadow = true; vizier = 0.1; mond = -0.27;
@@ -413,9 +528,76 @@ export function maakWapen(id) {
     D(0.034, 0.055, 0.12, 0, 0.01, 0.0, chroom); C(0.015, 0.2, 0, 0.026, -0.15, chroom); D(0.014, 0.022, 0.19, 0, 0.0, -0.145, chroom); magazijn = C(0.034, 0.062, 0, 0.004, -0.005, grijs);
     D(0.036, 0.13, 0.05, 0, -0.075, 0.075, hout, -0.35); D(0.006, 0.014, 0.02, 0, 0.05, -0.235, rood); D(0.012, 0.024, 0.02, 0, 0.045, 0.065, zwart); vizier = 0.066; mond = -0.26;
   }
-  if (g.userData.stip) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff3418, toneMapped: false })); s.position.set(...g.userData.stip); g.add(s); }
-  Object.assign(g.userData, { mond, vizier, magazijn, magY: magazijn.position.y });
+  const stip = (x, y, z, r = 0.0022) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff3418, toneMapped: false })); s.position.set(x, y, z); g.add(s); return s; };
+  if (g.userData.stip) eigen.push(stip(...g.userData.stip));
+  const kort = mond > -0.3;
+  if (opzet) {
+    // Elk wapen heeft een andere vorm, dus we meten eerst waar de boven-, voor- en onderkant zit.
+    const doos = (k) => { k.updateMatrixWorld(true); return new THREE.Box3().setFromObject(k); };
+    const past = opzet.vizier && !(opzet.vizier === "1x" && eigen.length);         // 1x: heeft het wapen zelf al een rode stip, dan blijft die
+    if (past) for (const k of eigen) g.remove(k);
+    const delen = g.children.map(doos), alles = delen.reduce((u, d) => u.union(d), new THREE.Box3());
+    const bij = (z, half = 0.02) => delen.filter((d) => d.min.z < z + half && d.max.z > z - half && d.min.x < 0.012 && d.max.x > -0.012);
+    const top = (z) => Math.max(0, ...bij(z).map((d) => d.max.y)), onder = (z) => Math.min(0, ...bij(z).map((d) => d.min.y));
+    const vz = g.userData.stip?.[2] ?? -0.02;
+    if (past && opzet.vizier === "geen") {
+      if (eigen.length) {                       // keep en korrel in plaats van de rode stip
+        const voor = Math.max(mond + 0.16, -0.36), y = Math.max(top(voor), top(0.06), top(vz), alles.max.y) + 0.016;
+        const korrel = top(voor), keep = top(0.06);
+        D(0.006, y - korrel + 0.01, 0.01, 0, (y + korrel - 0.01) / 2, voor); D(0.004, 0.005, 0.011, 0, y - 0.0025, voor, rood);
+        D(0.036, y - keep - 0.006, 0.014, 0, (y + keep - 0.014) / 2, 0.06); for (const x of [-0.0125, 0.0125]) D(0.009, 0.016, 0.014, x, y - 0.006, 0.06); vizier = y;
+      }
+    } else if (past) {
+      const r = { "0.5x": 0.02, "1x": 0.025, "1.5x": 0.034 }[opzet.vizier], voet = top(vz), y = Math.max(voet + r + 0.012, alles.max.y + r * 0.65), l = opzet.vizier === "1.5x" ? 0.13 : 0.05;
+      D(0.038, y - r - voet + 0.022, l * 0.8, 0, (y - r + voet - 0.014) / 2, vz);
+      if (opzet.vizier === "0.5x") { for (const x of [-r - 0.002, r + 0.002]) D(0.005, 2 * r, 0.03, x, y, vz); D(2 * r + 0.009, 0.005, 0.03, 0, y + r, vz); D(2 * r + 0.009, 0.005, 0.03, 0, y - r, vz); stip(0, y, vz); }
+      else {
+        const buis = (straal1, straal2, lang, z) => { const k = new THREE.Mesh(new THREE.CylinderGeometry(straal2, straal1, lang, 24, 1, true).rotateX(Math.PI / 2), kijkbuis); k.position.set(0, y, z); g.add(k); };      // open buis, daar kijk je doorheen
+        const rand = (straal, z) => { const k = new THREE.Mesh(new THREE.TorusGeometry(straal, 0.003, 8, 28), zwart); k.position.set(0, y, z); g.add(k); };
+        if (opzet.vizier === "1x") { buis(r, r, l, vz); rand(r, vz - l / 2); rand(r, vz + l / 2); }
+        else {
+          buis(r, r, l * 0.6, vz + l * 0.2); buis(r, r * 1.3, l * 0.4, vz - l * 0.3); rand(r, vz + l / 2); rand(r * 1.3, vz - l / 2); D(0.018, 0.014, 0.018, 0, y + r + 0.004, vz + 0.01); D(0.014, 0.018, 0.018, r + 0.004, y, vz + 0.01);
+          for (const [b, h, x, dy] of [[0.012, 0.0009, -0.014, 0], [0.012, 0.0009, 0.014, 0], [0.0009, 0.014, 0, -0.014]]) D(b, h, 0.0009, x, y + dy, vz);       // dradenkruis
+        }
+        const glas = new THREE.Mesh(new THREE.CircleGeometry(r, 24), kijkglas); glas.position.set(0, y, vz - l / 2 + 0.002); g.add(glas); stip(0, y, vz, 0.0019);
+      }
+      vizier = y;
+    }
+    const heeft = (o) => opzet.extra.includes(o), mag = doos(magazijn), pomp = id === "ram" || id === "snoek";
+    if (heeft("magazijn")) {
+      if (pomp) C(0.021, 0.3, 0, -0.021, mond + 0.17, grijs);                      // langere buis onder de loop
+      else if (id === "donder" || id === "zwijn" || id === "klap") magazijn.scale.set(1.22, 1.22, 1.22);       // dikkere trommel
+      else if (id === "otter") { magazijn.scale.y = 1.6; magazijn.position.y += 0.004; }
+      else { const h = magazijn.geometry.parameters.height; magazijn.scale.y = 1.45; magazijn.position.y -= h * 0.225 * Math.cos(magazijn.rotation.x); magazijn.position.z -= h * 0.225 * Math.sin(magazijn.rotation.x); }
+    }
+    if (heeft("grip")) {
+      const z = GRIPPLEK[id] ?? (pomp || id === "dubbel" ? mag.getCenter(new THREE.Vector3()).z : kort ? mond + 0.05 : Math.max(mond + 0.12, Math.min(mag.min.z, -0.12) - 0.09)), y = onder(z);
+      D(0.034, 0.014, 0.07, 0, y - 0.003, z, grijs); D(0.03, kort ? 0.06 : 0.1, 0.034, 0, y - (kort ? 0.036 : 0.056), z, zwart, 0.12); if (!kort) D(0.034, 0.012, 0.038, 0, y - 0.108, z - 0.006, grijs);
+    }
+    if (heeft("stock")) {
+      const z = alles.max.z;
+      if (PISTOLEN.has(id)) { for (const y of [0.012, -0.03]) D(0.01, 0.012, 0.27, 0, y, z + 0.045, grijs); D(0.034, 0.1, 0.022, 0, -0.018, z + 0.185, zwart); }
+      else { const achter = delen.filter((d) => d.max.z > z - 0.03), h = Math.max(...achter.map((d) => d.max.y)), l = Math.min(...achter.map((d) => d.min.y)); D(0.046, h - l + 0.03, 0.03, 0, (h + l) / 2 - 0.012, z + 0.012, grijs); D(0.05, h - l + 0.036, 0.022, 0, (h + l) / 2 - 0.012, z + 0.036, zwart); }
+    }
+    if (heeft("demper")) {
+      const z = alles.min.z, punt = delen.filter((d) => d.min.z < z + 0.012).reduce((u, d) => u.union(d), new THREE.Box3()), m = punt.getCenter(new THREE.Vector3()), r = Math.max(0.021, (punt.max.x - punt.min.x) / 2 + 0.004), l = kort ? 0.13 : 0.19;
+      C(r, l, 0, m.y, z - l / 2 + 0.015, zwart); for (const k of [0.03, l - 0.025]) C(r + 0.0015, 0.01, 0, m.y, z + 0.015 - k, grijs); mond = z - l + 0.01;
+    }
+  }
+  Object.assign(g.userData, { mond, vizier, magazijn, kort, magY: magazijn.position.y });
   return g;
+}
+
+// ---------- drone ----------
+export function maakDrone(team) {
+  const g = new THREE.Group(), kleur = M(TEAMKLEUR[team], 0.2, 0.5), rotors = [];
+  const D = (b, h, d, x, y, z, m) => { const k = new THREE.Mesh(new THREE.BoxGeometry(b, h, d), m); k.position.set(x, y, z); k.castShadow = true; g.add(k); return k; };
+  D(0.2, 0.09, 0.3, 0, 0, 0, zwart); D(0.14, 0.04, 0.2, 0, 0.06, 0, kleur); D(0.08, 0.07, 0.06, 0, -0.03, -0.17, lens); D(0.09, 0.08, 0.16, 0, -0.08, 0.02, rood);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    D(0.26, 0.025, 0.03, x * 0.17, 0.02, z * 0.17, grijs).rotation.y = -x * z * Math.PI / 4;
+    const r = D(0.26, 0.008, 0.025, x * 0.26, 0.07, z * 0.26, grijs); r.rotation.y = x + z; rotors.push(r);
+  }
+  g.userData.rotors = rotors; return g;
 }
 
 // ---------- skins ----------
