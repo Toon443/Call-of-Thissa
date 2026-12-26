@@ -20,7 +20,8 @@ De host kiest in de lobby de spelmodus, de map, de speeltijd en het aantal kills
 Met + en - onder elk team kiest de host hoeveel bots daar meedoen, van 0 tot 4. Een echte speler gaat altijd voor.
 - **Team Deathmatch**: het eerste team met genoeg kills wint. Met kills achter elkaar, zonder dood te gaan, verdien je:
   3 kills een UAV (20 seconden iedereen op de minimap), 4 kills een drone die je bestuurt en laat ontploffen,
-  5 kills een granaatwerper met 6 granaten. Ga je dood, dan begin je weer bij nul.
+  5 kills een granaatwerper met 6 granaten. Daarna begint het tellen opnieuw, dus je kunt alles vaker verdienen in één leven.
+  Je gebruikt een streak wanneer je wilt. Ga je dood, dan tel je weer vanaf nul, maar houd je wat je al verdiend had.
 - **Gun Game**: iedereen tegen iedereen. Je begint met de Wesp en krijgt na elke kill het volgende van de 26 wapens.
   Als laatste krijg je een mes: wie daarmee een kill maakt, wint. Is de tijd om, dan wint wie het verst is.
 - **Infected**: iedereen begint als overlever en na 8 seconden wordt iemand besmet. Besmetten hebben een mes
@@ -38,7 +39,7 @@ is iemand op de andere verdieping. Elke map heeft 10 eigen props.
 WASD lopen, muis kijken en schieten, rechtermuis richten, Shift rennen, spatie springen, C bukken,
 R herladen, 1/2 wapen wisselen, muiswiel of E tijdens het richten met een sniper: 1x of 2x zoom, G werpwapen, Tab scorebord, Esc menu.
 
-4 drone starten en 5 granaatwerper pakken, als je ze verdiend hebt. Zijn al je kogels op, dan krijg je een mes.
+3 UAV, 4 drone en 5 granaatwerper gebruiken, als je ze verdiend hebt (of pijl links kiezen, pijl rechts gebruiken). Zijn al je kogels op, dan krijg je een mes.
 
 Als prop: muiswiel of 1 t/m 0 prop kiezen, E veranderen, Q of rechtermuis vastzetten, F fluiten, G flashbang.
 
@@ -85,7 +86,7 @@ Koppel je PS4- of PS5-controller via bluetooth met je telefoon of computer en dr
 Linkerstick lopen, L3 rennen, rechterstick kijken, R2 schieten, L2 richten, kruis springen, rondje bukken,
 vierkant herladen, driehoek wapen wisselen, R1 of L1 werpwapen, pijl omhoog scorebord, Options menu.
 In de menu's kies je met de pijltjes en kruis. Met L1 en R1 blader je door de wapensoorten.
-L3 tijdens het richten met een sniper: 1x of 2x zoom. Pijl links start je drone, pijl rechts pakt je granaatwerper.
+L3 tijdens het richten met een sniper: 1x of 2x zoom. Pijl links kiest een score streak, pijl rechts gebruikt hem.
 Als prop: pijl links en rechts prop kiezen, driehoek veranderen, L2 vastzetten, R2 fluiten, R1 flashbang.
 
 ## Zelf aanpassen

@@ -16,6 +16,7 @@ WAPEN_LIJST = list(WAPENS)
 PERKS = CONFIG["perks"]            # je kiest er één in je class
 VIZIEREN, OPZETSTUKKEN = CONFIG["vizieren"], CONFIG["opzetstukken"]
 STREAKS = CONFIG["streaks"]       # beloningen voor kills achter elkaar, zonder dood te gaan
+REEKS_RONDE = max(s["kills"] for s in STREAKS.values())      # na zoveel kills begint het tellen opnieuw
 # Gun Game: alle wapens op volgorde van soort, met het mes als laatste.
 GUNGAME = [w for groep in CONFIG["gungame_groepen"] for w in WAPENS if WAPENS[w]["groep"] == groep] + ["mes"]
 
@@ -98,6 +99,7 @@ class Speler:
         self.kills = self.deaths = 0
         self.trede = 0            # Gun Game: bij welk wapen je bent (0 = het eerste)
         self.leven_nr = 0
+        self.streaks = dict.fromkeys(STREAKS, 0)      # verdiend en nog niet gebruikt; blijft als je doodgaat
         self.opzet = {}           # opzetstukken van dit leven: wapen -> vizier en extra
         self.reset()
 
@@ -128,7 +130,6 @@ class Speler:
         self.prop_yaw = 0.0       # hoe de prop gedraaid staat
         self.volgende_fluit = 0
         self.reeks = 0            # kills in dit leven
-        self.drone_klaar = False  # drone verdiend en nog niet gebruikt
 
     def kies(self, keuze):
         """Neem een nieuwe class over, maar alleen als alles echt bestaat."""
@@ -211,6 +212,7 @@ class Lobby:
     def erbij(self, speler):
         speler.lobby = self
         speler.kills = speler.deaths = 0
+        speler.streaks = dict.fromkeys(STREAKS, 0)
         # Later binnenkomen bij Gun Game? Dan begin je gelijk met wie achteraan staat.
         speler.trede = self.laagste_trede()
         speler.reset()
@@ -329,6 +331,7 @@ class Lobby:
         self.ronde, self.prop_team, self.verstop_tot, self.gefloten = 1, 0, 0, None
         for s in self.spelers.values():
             s.kills = s.deaths = s.trede = 0
+            s.streaks = dict.fromkeys(STREAKS, 0)
             s.wordt_besmet = False
             if infected:
                 s.team = 0                    # iedereen begint als overlever
@@ -549,6 +552,8 @@ class Lobby:
                     beste, beste_punten = (x, z, 0.0), punten
         if self.modus == "gungame":
             beste = self.losse_plek(vijanden)
+        # Had je de granaatwerper al gepakt? Dan houd je de granaten die er nog in zaten.
+        werper = s.munitie[s.wapens.index("werper")][0] if "werper" in s.wapens else 0
         s.reset()
         s.x, s.z, s.y = beste
         s.yaw = -math.pi / 2 if s.x < 0 else math.pi / 2      # kijk naar het midden
@@ -571,6 +576,10 @@ class Lobby:
                  "wapens": s.wapens, "granaten": s.granaten, "werp": s.werp, "perk": s.perk,
                  "opzet": s.opzet,
                  "prop": s.prop, "wissels": s.wissels})
+        if self.modus in CONFIG["streak_modi"]:
+            if werper:
+                self.wapen_erbij(s, "werper", kogels=werper)
+            self.stuur_streaks(s)
 
     def beweeg(self, s, m, nu):
         """Een speler zegt waar hij staat. We controleren of dat kan (tegen valsspelen)."""
@@ -761,12 +770,12 @@ class Lobby:
             self.einde(nu)
 
     # ---------- wapens erbij of eraf tijdens je leven ----------
-    def wapen_erbij(self, s, wapen, pakken=False):
+    def wapen_erbij(self, s, wapen, pakken=False, kogels=None):
         s.wapens.append(wapen)
-        s.munitie.append([WAPENS[wapen]["magazijn"], WAPENS[wapen]["reserve"]])
+        s.munitie.append([WAPENS[wapen]["magazijn"] if kogels is None else kogels, WAPENS[wapen]["reserve"]])
         if pakken:
             s.hand, s.herlaad_klaar = len(s.wapens) - 1, 0
-        s.stuur({"t": "wapen_erbij", "w": wapen, "pak": pakken})
+        s.stuur({"t": "wapen_erbij", "w": wapen, "m": s.munitie[-1], "pak": pakken})
 
     def kogels_op(self, s):
         """Lege granaatwerper? Die gaat weg. Zijn al je wapens leeg? Dan krijg je een mes."""
@@ -785,20 +794,30 @@ class Lobby:
         """Weer een kill zonder dood te gaan: heb je een beloning verdiend? (Bots krijgen niets.)"""
         if self.modus not in CONFIG["streak_modi"] or s.is_bot or not s.leeft:
             return
-        s.reeks += 1
-        for soort, info in STREAKS.items():
-            if s.reeks != info["kills"]:
-                continue
-            if soort == "drone":
-                s.drone_klaar = True
-            s.stuur({"t": "streak", "soort": soort})       # de UAV zelf wordt in de browser getekend
-            if soort == "werper":
-                self.wapen_erbij(s, "werper")
+        s.reeks = s.reeks % REEKS_RONDE + 1                # 1, 2, 3, 4, 5 en dan weer 1
+        nieuw = [soort for soort, info in STREAKS.items() if info["kills"] == s.reeks]
+        for soort in nieuw:
+            s.streaks[soort] += 1
+        self.stuur_streaks(s, nieuw)
+
+    def stuur_streaks(self, s, nieuw=()):
+        s.stuur({"t": "streaks", "reeks": s.reeks, "heb": s.streaks, "nieuw": list(nieuw)})
+
+    def gebruik_streak(self, s, soort, nu):
+        if self.fase != "bezig" or not s.leeft or s.streaks.get(soort, 0) < 1 or s.id in self.drones:
+            return
+        if soort == "werper" and "werper" in s.wapens:     # eerst de granaten opmaken die je al hebt
+            return
+        s.streaks[soort] -= 1
+        if soort == "uav":
+            s.stuur({"t": "uav", "duur": STREAKS["uav"]["duur"]})      # de browser tekent hem op de minimap
+        elif soort == "drone":
+            self.start_drone(s, nu)
+        elif soort == "werper":
+            self.wapen_erbij(s, "werper", pakken=True)
+        self.stuur_streaks(s)
 
     def start_drone(self, s, nu):
-        if self.fase != "bezig" or not s.leeft or not s.drone_klaar or s.id in self.drones:
-            return
-        s.drone_klaar = False
         s.schild_tot = s.herlaad_klaar = 0
         x, y, z = s.oog()
         y += max(0, min(1.0, self.wereld.straal_wereld((x, y, z), (0, 1, 0), 2) - 0.4))      # niet door het plafond

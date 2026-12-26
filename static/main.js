@@ -200,7 +200,7 @@ const ontvang = {
   spawn(m) {
     Object.assign(ik, { x: m.x, y: m.y, z: m.z, yaw: m.yaw, pitch: 0, vx: 0, vy: 0, vz: 0, leeft: true, hp: 100, levenNr: m.leven, hand: 0, herlaad: 0, wapens: m.wapens, granaten: m.granaten, werp: m.werp, perk: m.perk, opzet: m.opzet, blindTot: 0, wissel: nu(), bukt: false, stapY: 0, volgende: 0, terug: 0, hitte: 0, zoom: 1, zoomNu: 1 });
     ik.munitie = volleMunitie();
-    stopDrone(); ik.reeks = 0; ik.droneKlaar = false; tekenStreaks();
+    stopDrone(); ik.reeks = 0; if (!metStreaks()) tekenStreaks();      // anders stuurt de server zo je streaks
     zetProp(m.prop, m.wissels); ik.vastgezet = false; ik.fluitTot = 0;
     pakWapen(); $("midden").replaceChildren(); tekenMunitie();
   },
@@ -221,18 +221,19 @@ const ontvang = {
   terug(m) { ik.x = m.x; ik.y = m.y; ik.z = m.z; ik.vy = 0; },
   munitie(m) { ik.munitie = m.m; tekenMunitie(); },
   wapen_erbij(m) {
-    const w = config.wapens[m.w]; ik.wapens.push(m.w); ik.munitie.push([w.magazijn, w.reserve]);
-    if (m.pak) { neemWapen(ik.wapens.length - 1); kortTekst("Je kogels zijn op", "Je hebt nu een mes. Ga dichtbij staan en steek."); }
+    ik.wapens.push(m.w); ik.munitie.push(m.m);
+    if (m.pak) { neemWapen(ik.wapens.length - 1); if (m.w === "mes") kortTekst("Je kogels zijn op", "Je hebt nu een mes. Ga dichtbij staan en steek."); }
     tekenStreaks();
   },
   wapen_weg(m) { ik.wapens.pop(); ik.munitie.pop(); neemWapen(m.hand); tekenStreaks(); },
-  streak(m) {
-    const s = config.streaks[m.soort], titel = `${s.kills} kills: ${s.naam}!`; geluid.streak();
-    if (m.soort === "uav") { ik.uavTot = nu() + s.duur; kortTekst(titel, `Je ziet ${s.duur} seconden iedereen op de minimap.`); }
-    if (m.soort === "drone") { ik.droneKlaar = true; kortTekst(titel, `${streakKnop("drone")} om hem te besturen.`); }
-    if (m.soort === "werper") kortTekst(titel, `${streakKnop("werper")} om hem te pakken. Je hebt ${config.wapens.werper.magazijn} granaten.`);
+  streaks(m) {      // wat je verdiend hebt, en hoe ver je bent
+    ik.reeks = m.reeks; ik.streaks = m.heb;
+    for (const id of m.nieuw) {
+      const s = config.streaks[id]; geluid.streak(); if (!ik.drone) kortTekst(`${s.kills} kills: ${s.naam}!`, streakTip(id));
+    }
     tekenStreaks();
   },
+  uav(m) { ik.uavTot = Math.max(nu(), ik.uavTot || 0) + m.duur; geluid.wissel(); tekenStreaks(); },      // twee achter elkaar? Dan duurt hij langer
   granaten(m) { ik.granaten = m.aantal; ik.wissel = nu() + 0.25; geluid.klik(); tekenMunitie(); },      // je claymore staat
   claymores(m) { zetClaymores(m.c); },
   rook(m) { zetRook(m.r); },
@@ -289,8 +290,7 @@ const ontvang = {
       r.append(el("span", `[${w}${m.hoofd ? ", headshot" : ""}]`), el("b", dood.naam, "t" + kleurTeam(dood)));
       $("feed").append(r); if ($("feed").children.length > 5) $("feed").firstChild.remove(); setTimeout(() => r.remove(), 5500);
     }
-    if (m.dader === ikId && m.dood !== ikId && ik.leeft) { ik.reeks++; tekenStreaks(); }
-    if (m.dood === ikId) { stopDrone(); ik.reeks = 0; ik.droneKlaar = false; tekenStreaks(); }
+    if (m.dood === ikId) { stopDrone(); ik.reeks = 0; tekenStreaks(); }
     if (m.dood === ikId && prophunt()) { ik.leeft = false; laatLos(); kortTekst("Gevonden!", "Je kijkt mee tot de volgende ronde."); }
     else if (m.dood === ikId) {
       ik.leeft = false; ik.doodTot = nu() + m.wacht; ik.doodDoor = dader && dader.id !== ikId ? `${dader.naam} schakelde je uit` : `Dat was je eigen ${eigenNaam(m.w) ?? "granaat"}`; ik.richt = 0; toetsen.muis = toetsen.richt = false;
@@ -458,7 +458,7 @@ const ik = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, l
 const toetsen = { muis: false, richt: false };
 
 function startPotje() {
-  inPotje = true; document.body.classList.add("potje"); zetClaymores([]); zetRook([]); snaps = []; vorigeTel = -1; fase = "aftellen"; $("feed").replaceChildren(); ik.verstop = ik.uavTot = 0;
+  inPotje = true; document.body.classList.add("potje"); zetClaymores([]); zetRook([]); snaps = []; vorigeTel = -1; fase = "aftellen"; $("feed").replaceChildren(); ik.verstop = ik.uavTot = 0; ik.streaks = {}; ik.streakKeuze = "";
   toon(""); $("hud").hidden = false; $("scorebord").hidden = true; $("classkeuze").close();
   tekenStand(); poppetjesBijwerken(); pakMuis(); blijfWakker();
 }
@@ -513,9 +513,11 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyE") wisselZoom();
   if (e.code === "Digit1") wissel(0);
   if (e.code === "Digit2") wissel(1);
-  if (e.code === "Digit3") wissel(ik.wapens.indexOf("mes"));
-  if (e.code === "Digit4") vraagDrone();
-  if (e.code === "Digit5") pakWerper();
+  if (e.code === "Digit3") { if (ik.streaks?.uav) gebruikStreak("uav"); else wissel(ik.wapens.indexOf("mes")); }
+  if (e.code === "Digit4") gebruikStreak("drone");
+  if (e.code === "Digit5") gebruikStreak("werper");
+  if (e.code === "ArrowLeft") schuifStreak();
+  if (e.code === "ArrowRight") gebruikStreak(ik.streakKeuze);
   if (e.code === "KeyC" && !ik.drone) ik.bukt = !ik.bukt;
   if (e.code === "KeyG") gooi();
 });
@@ -622,8 +624,7 @@ vinger("k_buk", () => { if (ik.drone) toetsen.KeyC = true; else ik.bukt = !ik.bu
 vinger("k_zoom", () => wisselZoom(), veeg);
 vinger("k_herlaad", () => herlaad());
 vinger("k_wissel", () => volgendWapen());
-vinger("k_drone", () => vraagDrone());
-vinger("k_werper", () => pakWerper());
+for (const id of ["uav", "drone", "werper"]) vinger("k_" + id, () => gebruikStreak(id));
 vinger("k_werp", () => gooi(), veeg);
 vinger("k_vast", () => zetVast(), veeg);
 vinger("k_fluit", () => fluit(), veeg);
@@ -642,7 +643,7 @@ function mikHulp() {
 }
 function tekenDuim() {
   $("k_vuur").textContent = ik.drone ? "Ontplof" : "Vuur"; $("k_spring").textContent = ik.drone ? "Omhoog" : "Spring"; $("k_buk").textContent = ik.drone ? "Omlaag" : "Buk";
-  $("k_drone").hidden = !ik.droneKlaar; $("k_werper").hidden = !ik.wapens.includes("werper") || wapen().groep === "streak";
+  for (const id of ["uav", "drone", "werper"]) $("k_" + id).hidden = !metStreaks() || !streakHeb(id) || (id === "werper" && wapen().groep === "streak");
   $("k_vast").classList.toggle("aan", !!ik.vastgezet); $("k_vast").textContent = ik.vastgezet ? "Los" : "Zet vast"; $("k_verander").textContent = `Verander ${ik.wissels || 0}`;
   $("k_richt").classList.toggle("aan", toetsen.richt); $("k_buk").classList.toggle("aan", !!ik.bukt);
   $("k_zoom").hidden = !vizierAan(); $("k_richt").hidden = !!wapen().bereik; $("k_herlaad").hidden = !!wapen().bereik; $("k_wissel").hidden = vizierAan() || ik.wapens.length < 2 || ik.wapens[0] === ik.wapens[1];
@@ -664,7 +665,7 @@ function zetPad(v) {
     duimSpel = v && speelde;
     if (v) document.exitPointerLock?.(); else if (fase !== "einde") $("pauze").hidden = false;
   }
-  tekenMunitie();
+  tekenMunitie(); tekenStreaks();
 }
 function padStick(x, y) {           // haalt de dode zone eraf: geeft richting en kracht (0..1)
   const l = Math.hypot(x, y); if (l < DODE_ZONE) return [0, 0, 0];
@@ -695,8 +696,8 @@ function padSpel(g, nuIn, druk, dt) {
   }
   if (ik.drone) toetsen.KeyC = nuIn.rondje;
   const wapens = !ik.prop && !ik.drone;
-  if (wapens && druk.links) vraagDrone();
-  if (wapens && druk.rechts) pakWerper();
+  if (wapens && druk.links) schuifStreak();
+  if (wapens && druk.rechts) gebruikStreak(ik.streakKeuze);
   toetsen.richt = wapens && nuIn.l2; toetsen.muis = wapens && nuIn.r2;
   if (druk.r2) toetsen.klik = nu();
   if (druk.l3) { if (vizierAan()) wisselZoom(); else { stick.ren = true; ik.bukt = false; } }
@@ -853,25 +854,34 @@ const DRONE_SNELHEID = 9, DRONE_HOOGTE = 12;       // staan ook in spel.py
 let droneModel = {}, zoemTijd = 0;
 const metStreaks = () => !!lobby && config.streak_modi.includes(lobby.modus);
 const uavAan = () => nu() < (ik.uavTot || 0);
-function streakKnop(soort) {
-  const drone = soort === "drone";
-  return pad ? `Druk op pijl ${drone ? "links" : "rechts"}` : aanraak ? `Tik op ${drone ? "Drone" : "Werper"}` : `Druk op ${drone ? 4 : 5}`;
+const streakHeb = (id) => (ik.streaks?.[id] || 0) + (id === "werper" && ik.wapens.includes("werper") ? 1 : 0);      // een gepakte werper telt mee tot hij leeg is
+function streakTip(id) {
+  if (pad) return ik.streakKeuze && ik.streakKeuze !== id && streakHeb(ik.streakKeuze) ? "Kies hem met pijl links en gebruik hem met pijl rechts." : "Gebruik hem met pijl rechts.";
+  return aanraak ? `Tik op ${$("k_" + id).textContent} om hem te gebruiken.` : `Druk op ${{ uav: 3, drone: 4, werper: 5 }[id]} om hem te gebruiken.`;
 }
 function tekenStreaks() {
   $("streaks").hidden = !metStreaks(); if (!metStreaks()) return;
-  const klaar = { uav: uavAan(), drone: ik.droneKlaar || !!ik.drone, werper: ik.wapens.includes("werper") };
-  $("streaks").replaceChildren(...Object.entries(config.streaks).map(([id, s]) => {
-    const r = el("div", "", klaar[id] ? "klaar" : (ik.reeks || 0) >= s.kills ? "op" : ""), toets = { drone: pad ? "\u2190" : "4", werper: pad ? "\u2192" : "5" }[id];
-    r.append(el("b", `${Math.min(ik.reeks || 0, s.kills)}/${s.kills}`), el("span", s.naam + (klaar[id] && toets && !ik.drone && (pad || !aanraak) ? ` (${toets})` : ""))); return r;
+  const ids = Object.keys(config.streaks); if (!streakHeb(ik.streakKeuze)) ik.streakKeuze = ids.find(streakHeb) ?? "";
+  $("streaks").replaceChildren(...ids.map((id) => {
+    const s = config.streaks[id], n = streakHeb(id), kies = pad && id === ik.streakKeuze, r = el("div", "", (n ? "klaar" : "") + (kies ? " keuze" : ""));
+    const toets = n && !ik.drone ? (pad ? (kies ? " (\u2192)" : "") : aanraak ? "" : ` (${{ uav: 3, drone: 4, werper: 5 }[id]})`) : "";
+    r.append(el("b", `${Math.min(ik.reeks || 0, s.kills)}/${s.kills}`), el("span", s.naam + (n > 1 ? ` x${n}` : "") + toets)); return r;
   }));
 }
-function pakWerper() { wissel(ik.wapens.indexOf("werper")); }
-function vraagDrone() { if (ik.droneKlaar && ik.leeft && !ik.drone && fase === "bezig") { stuurStaat(); stuur({ t: "drone" }); } }
+function schuifStreak() {           // naar beneden in de lijst, langs alles wat je hebt; onderaan begin je weer bovenaan
+  const heb = Object.keys(config.streaks).filter(streakHeb); if (!metStreaks() || !heb.length) return;
+  ik.streakKeuze = heb[(heb.indexOf(ik.streakKeuze) + 1) % heb.length]; geluid.klik(); tekenStreaks();
+}
+function gebruikStreak(id) {
+  if (!metStreaks() || !streakHeb(id) || !ik.leeft || ik.drone || fase !== "bezig") return;
+  if (id === "werper" && ik.wapens.includes("werper")) { wissel(ik.wapens.indexOf("werper")); return; }
+  stuurStaat(); stuur({ t: "streak", s: id });
+}
 function beginDrone(m) {
   if (!ik.leeft) return;
   const lijf = maakPoppetje(teamKleur(mijnTeam()), mijn.skin, config.skins[mijn.skin]); lijf.userData.greep.add(maakWapen(ik.wapens[ik.hand], ik.opzet?.[ik.wapens[ik.hand]])); scene.add(lijf);
   ik.drone = { x: m.p[0], y: m.p[1], z: m.p[2], vx: 0, vy: 0, vz: 0, tot: nu() + m.duur, start: nu(), stuurTijd: 0, lijfYaw: ik.yaw, lijfPitch: ik.pitch, lijf };
-  ik.droneKlaar = false; ik.herlaad = 0; laatLos(); document.body.classList.add("drone"); clearTimeout(kortTimer); $("midden").replaceChildren(); tekenStreaks();
+  ik.herlaad = 0; laatLos(); document.body.classList.add("drone"); clearTimeout(kortTimer); $("midden").replaceChildren(); tekenStreaks();
 }
 function stopDrone() {
   const D = ik.drone; if (!D) return;
