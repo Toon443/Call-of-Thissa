@@ -264,6 +264,7 @@ const ontvang = {
   },
   granaten(m) { ik.granaten = m.aantal; ik.wissel = nu() + 0.25; geluid.klik(); tekenMunitie(); },      // je claymore staat
   claymores(m) { zetClaymores(m.c); },
+  rook(m) { zetRook(m.r); },
   claymore_klik(m) { if (inPotje) geluid.claymore(...waar(m.p)); },
   drone(m) { beginDrone(m); },
   drone_terug(m) { if (ik.drone) [ik.drone.x, ik.drone.y, ik.drone.z] = m.p; },
@@ -354,7 +355,7 @@ const ontvang = {
   },
 };
 const eigenNaam = (w) => (w === "drone" ? "drone" : config.werpwapens[w]?.naam.toLowerCase());      // knallen die geen wapen in je hand zijn
-const werpNaam = (meer) => ({ flash: ["Flash", "Flashbangs"], claymore: ["Claymore", "Claymores"] }[ik.werp] ?? ["Granaat", "Granaten"])[meer ? 1 : 0];
+const werpNaam = (meer) => ({ flash: ["Flash", "Flashbangs"], claymore: ["Claymore", "Claymores"], rook: ["Rook", "Rookgranaten"] }[ik.werp] ?? ["Granaat", "Granaten"])[meer ? 1 : 0];
 const MODUSNAAM = { tdm: "Team Deathmatch", gungame: "Gun Game", infected: "Infected", prophunt: "Prophunt", zombies: "Zombies" };
 const infected = () => lobby?.modus === "infected", prophunt = () => lobby?.modus === "prophunt", gungame = () => lobby?.modus === "gungame", zombies = () => lobby?.modus === "zombies";
 const oneindig = () => prophunt() || gungame();               // hier raak je nooit door je kogels heen
@@ -490,12 +491,12 @@ function tekenLobby() {
 }
 
 // ==================== potje ====================
-let fase = "", vorigeTel = -1, snaps = [], poppen = {}, granaatBollen = {}, claymoreModel = {};
+let fase = "", vorigeTel = -1, snaps = [], poppen = {}, granaatBollen = {}, claymoreModel = {}, wolken = {};
 const ik = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, leeft: false, wapens: ["vk7", "p9"], munitie: [[0, 0], [0, 0]], hand: 0, richt: 0, pijn: 0, schud: 0, terug: 0, hitte: 0, stapY: 0, loop: 0, volgende: 0, herlaad: 0, wissel: 0, granaten: 0, kantel: 0, zwaaiX: 0, zwaaiY: 0, zoom: 1, zoomNu: 1 };
 const toetsen = { muis: false, richt: false };
 
 function startPotje() {
-  inPotje = true; document.body.classList.add("potje"); zetClaymores([]); snaps = []; vorigeTel = -1; fase = "aftellen"; $("feed").replaceChildren(); ik.verstop = ik.uavTot = 0;
+  inPotje = true; document.body.classList.add("potje"); zetClaymores([]); zetRook([]); snaps = []; vorigeTel = -1; fase = "aftellen"; $("feed").replaceChildren(); ik.verstop = ik.uavTot = 0;
   ik.aanbod = null; ik.neer = 0; ik.zperks = []; ik.zstand = null; toetsen.gebruik = false; document.body.classList.toggle("zombies", zombies()); $("zhud").hidden = !zombies();
   zombie.stop(); if (zombies()) zombie.bouw(kaartId, kaarten[kaartId], config); zetDozen(); tekenAanbod();
   toon(""); $("hud").hidden = false; $("scorebord").hidden = true; $("classkeuze").close();
@@ -505,7 +506,7 @@ function stopPotje() {
   inPotje = duimSpel = false; document.body.classList.remove("potje"); laatLos(); ik.leeft = false; fase = ""; document.exitPointerLock?.();
   $("hud").hidden = $("pauze").hidden = $("scorebord").hidden = true;
   for (const id in poppen) { scene.remove(poppen[id].groep); } poppen = {};
-  for (const id in granaatBollen) scene.remove(granaatBollen[id]); granaatBollen = {}; zetClaymores([]);
+  for (const id in granaatBollen) scene.remove(granaatBollen[id]); granaatBollen = {}; zetClaymores([]); zetRook([]);
   zombie.stop(); zetDozen(); $("zhud").hidden = true; document.body.classList.remove("zombies");
   stopDrone(); for (const id in droneModel) scene.remove(droneModel[id]); droneModel = {};
   zetProp(null, 0); document.body.classList.remove("prop", "kijkmee");
@@ -678,7 +679,7 @@ function mikHulp() {
   const doelen = zombies() ? zombie.levend() : Object.values(poppen).filter((P) => !(P.isProp || P.vriend || P.val || !P.groep.visible)).map((P) => ({ x: P.x, y: P.groep.position.y, z: P.z }));
   for (const P of doelen) {
     const v = [P.x - o[0], P.y + 1.1 - o[1], P.z - o[2]], a = Math.hypot(...v), d = v.map((q) => q / a);
-    if (k[0] * d[0] + k[1] * d[1] + k[2] * d[2] > Math.cos(0.03 + 0.75 / Math.max(1, a)) && straal(o, d) >= a - 0.4) return true;
+    if (k[0] * d[0] + k[1] * d[1] + k[2] * d[2] > Math.cos(0.03 + 0.75 / Math.max(1, a)) && straal(o, d) >= a - 0.4 && !rookTussen(o, o.map((q, i) => q + v[i]))) return true;
   }
   return false;
 }
@@ -966,6 +967,63 @@ function zetClaymores(lijst) {
   }
 }
 
+// ---------- rook ----------
+// Een wolk is een stapel plaatjes die altijd naar je toe draaien. Sta je er zelf in, dan zie je alles in een dichte grijze mist.
+const ROOK_PLAT = 1.5, rookPlaatjes = [0, 1, 2].map(() => {
+  const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
+  for (let i = 0; i < 46; i++) {
+    const h = Math.random() * 6.283, a = Math.sqrt(Math.random()) * 34, r = 16 + Math.random() * 14, x = 64 + Math.cos(h) * a, y = 64 + Math.sin(h) * a;
+    const l = Math.round(klem(214 - y * 0.55 + Math.random() * 26, 0, 255)), v = g.createRadialGradient(x, y, 0, x, y, r);
+    v.addColorStop(0, `rgba(${l},${l + 2},${l + 3},.5)`); v.addColorStop(1, `rgba(${l},${l + 2},${l + 3},0)`); g.fillStyle = v; g.fillRect(0, 0, 128, 128);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+});
+const waasScene = new THREE.Scene(), waas = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ color: 0xc2c6c6, transparent: true, depthTest: false, depthWrite: false }));
+waas.position.z = -0.5; waas.scale.setScalar(4); waasScene.add(waas);
+const ROOKKLEUR = new THREE.Color(0xc2c6c6);
+function zetRook(lijst) {
+  const over = new Set(lijst.map(([id]) => String(id)));
+  for (const id in wolken) if (!over.has(id)) { scene.remove(wolken[id].groep); wolken[id].mats.forEach((m) => m.dispose()); delete wolken[id]; }
+  for (const [id, x, y, z, oud] of lijst) if (!wolken[id]) {
+    const R = config.werpwapens.rook.straal, groep = new THREE.Group(), p = [x, y, z], n = inst.mooi ? 44 : 30; groep.position.set(x, y, z);
+    const mats = rookPlaatjes.map((map) => new THREE.SpriteMaterial({ map, transparent: true, depthWrite: false }));
+    for (let i = 0; i < n; i++) {      // netjes verdeeld over de wolk, maar niet door muren heen
+      const op = 1 - 2 * (i + 0.5) / n, h = i * 2.4, plat = Math.sqrt(1 - op * op), v = new THREE.Vector3(Math.cos(h) * plat, op / ROOK_PLAT, Math.sin(h) * plat), l = v.length(); v.divideScalar(l);
+      const wil = R * l * (i % 3 ? 0.72 : 0.36), ver = Math.min(wil, Math.max(0, straal(p, v.toArray(), wil + 1) - 0.4));
+      const s = new THREE.Sprite(mats[i % 3]); s.userData = { plek: v.multiplyScalar(ver), maat: R * (0.62 + Math.random() * 0.16) * (0.6 + 0.4 * ver / wil), fase: Math.random() * 6.283 }; groep.add(s);
+    }
+    scene.add(groep); wolken[id] = { groep, mats, p, R, start: nu() - oud }; if (oud < 1) geluid.rook(...waar(p));
+  }
+}
+function zetMist(dicht) {      // elke map heeft een beetje mist in de verte; in de rook komt die vlak voor je neus
+  const f = scene.fog, d = dicht * dicht + 1e-6, [begin, eind] = wereld?.userData.zicht ?? [45, 230]; if (wereld) f.color.set(wereld.userData.mist).lerp(ROOKKLEUR, dicht); f.near = Math.min(begin, 0.9 / d); f.far = Math.min(eind, 4 / d);
+}
+function tekenRook() {
+  let dicht = 0; const hier = new THREE.Vector3(), { duur } = config.werpwapens.rook, c = camera.position;
+  for (const id in wolken) {
+    const W = wolken[id], t = nu() - W.start, groei = 1 - (1 - klem(t / 1.2, 0, 1)) ** 3, vol = klem((duur - t) / 1.8, 0, 1);
+    W.mats.forEach((m, i) => { m.opacity = vol; m.rotation = t * 0.05 * (i - 1) + i; });
+    for (const s of W.groep.children) {
+      const { plek, maat, fase } = s.userData; s.position.copy(plek).multiplyScalar(groei); s.position.y += Math.sin(t * 0.7 + fase) * 0.12;
+      const dichtbij = klem((c.distanceTo(hier.copy(s.position).add(W.groep.position)) - 1.6) / 1.2, 0, 1); s.visible = dichtbij > 0.45;      // vlak voor je neus geen plaatjes: van heel dichtbij zie je elkaar nog net
+      s.scale.setScalar(maat * (0.3 + 0.7 * groei) * dichtbij);
+    }
+    const d = Math.hypot(c.x - W.p[0], (c.y - W.p[1]) * ROOK_PLAT, c.z - W.p[2]) / (W.R * groei + 0.01);
+    if (d < 1.05 && vrijeLijn(W.p, c.toArray())) dicht = Math.max(dicht, klem((1.05 - d) / 0.35, 0, 1) * vol);
+  }
+  zetMist(dicht); waas.material.opacity = dicht * 0.35; return dicht > 0;
+}
+function vrijeLijn(a, b) { const v = b.map((w, i) => w - a[i]), l = Math.hypot(...v); return l < 0.01 || straal(a, v.map((w) => w / l), l) >= l - 0.02; }
+function rookTussen(a, b) {      // zelfde regels als rook_ertussen in spel.py
+  const v = b.map((w, i) => w - a[i]); if (Math.hypot(...v) < 1.8) return false;
+  return Object.values(wolken).some((W) => {
+    const t = nu() - W.start; if (t > config.werpwapens.rook.duur - 1.5) return false;
+    const plat = [1, ROOK_PLAT, 1], lijn = v.map((w, i) => w * plat[i]), naar = W.p.map((w, i) => (w - a[i]) * plat[i]);
+    const k = klem(lijn.reduce((s, w, i) => s + w * naar[i], 0) / lijn.reduce((s, w) => s + w * w, 0), 0, 1);
+    return Math.hypot(...naar.map((w, i) => w - lijn[i] * k)) < W.R * 0.8 * Math.min(1, t) && vrijeLijn(W.p, a.map((w, i) => w + v[i] * k));
+  });
+}
+
 // ---------- schieten ----------
 function straal(o, d, max = 120) {
   let b = max;
@@ -1173,7 +1231,7 @@ function tekenAnderen(dt) {
   const gezien = new Set();
   for (const [id, x, y, z, soort] of snaps.at(-1).g) {
     gezien.add(String(id)); let b = granaatBollen[id];
-    if (!b) { b = granaatBollen[id] = new THREE.Mesh(soort === "flash" ? new THREE.CylinderGeometry(0.045, 0.045, 0.17, 12) : new THREE.SphereGeometry(0.075, 12, 10), new THREE.MeshStandardMaterial({ color: soort === "flash" ? 0xb9c0c2 : soort === "werper" ? 0xd9a53a : 0x3c4a34, roughness: 0.6 })); b.castShadow = true; b.position.set(x, y, z); scene.add(b); }
+    if (!b) { b = granaatBollen[id] = new THREE.Mesh(soort === "flash" || soort === "rook" ? new THREE.CylinderGeometry(0.045, 0.045, 0.17, 12) : new THREE.SphereGeometry(0.075, 12, 10), new THREE.MeshStandardMaterial({ color: soort === "flash" ? 0xb9c0c2 : soort === "werper" ? 0xd9a53a : soort === "rook" ? 0x7d8f86 : 0x3c4a34, roughness: 0.6 })); b.castShadow = true; b.position.set(x, y, z); scene.add(b); }
     b.position.lerp(new THREE.Vector3(x, y, z), Math.min(1, dt * 22));
   }
   for (const id in granaatBollen) if (!gezien.has(id)) { scene.remove(granaatBollen[id]); delete granaatBollen[id]; }
@@ -1297,7 +1355,9 @@ function lus() {
   for (let i = effecten.length - 1; i >= 0; i--) { const e = effecten[i]; e.t += dt; if (e.t >= e.duur) { scene.remove(e.obj); effecten.splice(i, 1); } else e.stap(e.t / e.duur, dt); }
   wereld?.userData.licht?.(camera.position.x, camera.position.z, dt);
   flitsKracht *= Math.exp(-28 * dt); flitsLamp.intensity = flitsKracht * 14;
+  const inRook = inPotje ? tekenRook() : (zetMist(0), false);
   renderer.clear(); renderer.render(scene, camera);
+  if (inRook) renderer.render(waasScene, handCam);
   if (inPotje && ik.leeft && !ik.prop && !ik.drone && handModel && !(wapen().groep === "sniper" && ik.richt > 0.85)) { renderer.clearDepth(); renderer.render(handScene, handCam); }
 }
 verbind();

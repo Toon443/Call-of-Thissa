@@ -145,7 +145,8 @@ def denk(bot, potje, dt, nu):
         for v in sorted(potje.vijanden(bot), key=lambda v: math.hypot(v.x - bot.x, v.z - bot.z)):
             if v.prop and not valt_op(bot, v, nu):
                 continue
-            if potje.wereld.vrij_zicht(oog, (v.x, v.y + v.hoogte() * 0.75, v.z)):
+            naar = (v.x, v.y + v.hoogte() * 0.75, v.z)
+            if potje.wereld.vrij_zicht(oog, naar) and not potje.rook_ertussen(oog, naar, nu):
                 doel = v
                 break
         if doel is not brein.get("doel"):

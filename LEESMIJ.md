@@ -36,14 +36,18 @@ is iemand op de andere verdieping. Elke map heeft 10 eigen props.
 
 ## Besturing
 WASD lopen, muis kijken en schieten, rechtermuis richten, Shift rennen, spatie springen, C bukken,
-R herladen, 1/2 wapen wisselen, muiswiel of E tijdens het richten met een sniper: 1x of 2x zoom, G granaat, flashbang of claymore, Tab scorebord, Esc menu.
+R herladen, 1/2 wapen wisselen, muiswiel of E tijdens het richten met een sniper: 1x of 2x zoom, G werpwapen, Tab scorebord, Esc menu.
 
 4 drone starten en 5 granaatwerper pakken, als je ze verdiend hebt. Zijn al je kogels op, dan krijg je een mes.
 
 Als prop: muiswiel of 1 t/m 0 prop kiezen, E veranderen, Q of rechtermuis vastzetten, F fluiten, G flashbang.
 
 ## Je class
-Kies in het menu een hoofdwapen, een pistool, een granaat, flashbang of claymore, een perk en een skin.
+Kies in het menu een hoofdwapen, een pistool, een werpwapen (granaat, flashbang, claymore of rookgranaat), een perk en een skin.
+
+### Rookgranaat
+Maakt na anderhalve seconde een dikke rookwolk, die 12 seconden blijft hangen. Niemand kan erdoorheen kijken, bots ook niet.
+Kogels gaan er wel doorheen. Je krijgt er één per leven. Hoe groot de wolk is en hoe lang hij blijft, staat bij `rook` in `wapens.json`.
 
 ### Claymore
 Een mijn die je voor je voeten neerzet. Na 1 seconde werkt hij: loopt een vijand aan de voorkant langs, dan klikt en knalt hij.
@@ -65,7 +69,7 @@ Opzetstukken werken niet in Gun Game: daar heeft iedereen dezelfde wapens. Bots 
 ### Perks
 Je hebt één perk tegelijk, en wisselen telt vanaf je volgende leven:
 - **Snelle handen**: je herlaadt 40% sneller.
-- **Extra granaat**: je krijgt één granaat, flashbang of claymore extra.
+- **Extra granaat**: je krijgt er één werpwapen bij.
 - **Bomvest**: je krijgt de helft minder schade van granaten, claymores, de drone en de granaatwerper.
 - **Zonnebril**: een flashbang doet je niks.
 
@@ -79,7 +83,7 @@ rechts vegen om te kijken. Een `Menu`-knop rechtsboven opent de instellingen.
 ## Met een controller
 Koppel je PS4- of PS5-controller via bluetooth met je telefoon of computer en druk in het spel op een knop.
 Linkerstick lopen, L3 rennen, rechterstick kijken, R2 schieten, L2 richten, kruis springen, rondje bukken,
-vierkant herladen, driehoek wapen wisselen, R1 of L1 granaat, flashbang of claymore, pijl omhoog scorebord, Options menu.
+vierkant herladen, driehoek wapen wisselen, R1 of L1 werpwapen, pijl omhoog scorebord, Options menu.
 In de menu's kies je met de pijltjes en kruis. Met L1 en R1 blader je door de wapensoorten.
 L3 tijdens het richten met een sniper: 1x of 2x zoom. Pijl links start je drone, pijl rechts pakt je granaatwerper.
 Als prop: pijl links en rechts prop kiezen, driehoek veranderen, L2 vastzetten, R2 fluiten, R1 flashbang.
