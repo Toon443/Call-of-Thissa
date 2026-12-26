@@ -255,3 +255,12 @@ dialog{padding:14px}
 #k_zoom{--r:96px;--b:168px}#duim #k_zoom{background:#f0641eb8;font-size:18px}
 .prop #k_zoom,.drone #k_zoom{display:none}
 #zoomknop:not(:empty){padding:2px 8px;border-radius:4px;background:#050c0e99}
+
+
+/* ---------- opzetstukken ---------- */
+.opzet{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px}
+.opzet h3{margin:0 0 6px;font-size:16px}
+.opzet>div>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.opzet p{grid-column:1/-1;font-size:15px;color:#d3e2e0}
+@media(max-width:1500px){.opzet{grid-template-columns:1fr}}
+@media(max-width:760px){.opzet>div>div{grid-template-columns:1fr 1fr}}

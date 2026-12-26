@@ -412,11 +412,17 @@ const zwart = M(0x23282b), grijs = M(0x555d60), zand = M(0xa68d62, 0.15, 0.7), g
 const geel = M(0xe0a92c, 0.2, 0.5), messing = M(0xc79a45, 0.8, 0.3), rook = new THREE.MeshStandardMaterial({ color: 0x3a4a50, metalness: 0.1, roughness: 0.25, transparent: true, opacity: 0.55 });
 const lens = new THREE.MeshStandardMaterial({ color: 0x4bb3c9, metalness: 0.9, roughness: 0.1, emissive: 0x123b44 });
 
-export function maakWapen(id) {
-  const g = new THREE.Group();
+const kijkbuis = new THREE.MeshStandardMaterial({ color: 0x1c2124, metalness: 0.4, roughness: 0.6, side: THREE.DoubleSide });
+const kijkglas = new THREE.MeshBasicMaterial({ color: 0x8fd4e0, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide });
+const GRIPPLEK = { wolf: -0.17, horzel: -0.08, otter: -0.03 };      // deze hebben zelf al een greepje voorop
+const PISTOLEN = new Set(["p9", "klap", "spin", "hamer"]);
+
+// opzet = { vizier: "geen" | "0.5x" | "1x" | "1.5x", extra: ["demper", ...] }, of niets voor het gewone wapen
+export function maakWapen(id, opzet) {
+  const g = new THREE.Group(), eigen = [];       // eigen = het vizier dat al op het wapen zit
   const D = (b, h, d, x, y, z, m = zwart, rx = 0) => { const k = new THREE.Mesh(new THREE.BoxGeometry(b, h, d), m); k.position.set(x, y, z); k.rotation.x = rx; g.add(k); return k; };
   const C = (r, l, x, y, z, m = zwart, r2 = r) => { const k = new THREE.Mesh(new THREE.CylinderGeometry(r, r2, l, 14), m); k.rotation.x = Math.PI / 2; k.position.set(x, y, z); g.add(k); return k; };
-  const R = (r, x, y, z) => { const k = new THREE.Mesh(new THREE.TorusGeometry(r, 0.006, 8, 24), zwart); k.position.set(x, y, z); g.add(k); };
+  const R = (r, x, y, z) => { const k = new THREE.Mesh(new THREE.TorusGeometry(r, 0.006, 8, 24), zwart); k.position.set(x, y, z); g.add(k); eigen.push(k); };
   let mond = -0.7, vizier = 0.12, magazijn;
   if (id === "vk7") {
     D(0.055, 0.085, 0.36, 0, 0, 0, zand); D(0.05, 0.03, 0.34, 0, 0.055, -0.02, grijs); D(0.06, 0.065, 0.26, 0, 0.005, -0.3, zwart);
@@ -450,7 +456,7 @@ export function maakWapen(id) {
   } else if (id === "lynx") {          // slank en lang, met een kleine kijker
     D(0.05, 0.08, 0.34, 0, 0, 0, grijs); D(0.054, 0.056, 0.32, 0, 0.004, -0.33, zand); for (let i = 0; i < 6; i++) D(0.058, 0.02, 0.022, 0, 0.006, -0.21 - i * 0.048, zwart); C(0.012, 0.22, 0, 0.012, -0.59, zwart); C(0.019, 0.08, 0, 0.012, -0.73, grijs);
     magazijn = D(0.034, 0.18, 0.07, 0, -0.12, -0.08, zand, 0.18); D(0.036, 0.12, 0.05, 0, -0.095, 0.12, zwart, -0.3); D(0.03, 0.034, 0.2, 0, 0.012, 0.25, zwart); D(0.044, 0.12, 0.09, 0, -0.018, 0.35, zand); D(0.03, 0.08, 0.035, 0, -0.065, -0.36, zwart);
-    D(0.036, 0.022, 0.12, 0, 0.05, -0.02, zwart); C(0.021, 0.11, 0, 0.088, -0.03, zwart); C(0.018, 0.004, 0, 0.088, -0.087, lens); R(0.024, 0, 0.138, -0.02); g.userData.stip = [0, 0.138, -0.02]; vizier = 0.138; mond = -0.77;
+    D(0.036, 0.022, 0.12, 0, 0.05, -0.02, zwart); eigen.push(C(0.021, 0.11, 0, 0.088, -0.03, zwart), C(0.018, 0.004, 0, 0.088, -0.087, lens)); R(0.024, 0, 0.138, -0.02); g.userData.stip = [0, 0.138, -0.02]; vizier = 0.138; mond = -0.77;
   } else if (id === "wolf") {          // magazijn achter de greep, daardoor lekker kort
     D(0.056, 0.1, 0.5, 0, -0.005, 0.1, groen); D(0.05, 0.03, 0.34, 0, 0.056, 0.02, zwart); D(0.06, 0.07, 0.16, 0, -0.005, -0.22, zwart); C(0.013, 0.14, 0, 0.01, -0.36, grijs); C(0.021, 0.06, 0, 0.01, -0.44, zwart);
     magazijn = D(0.036, 0.18, 0.075, 0, -0.13, 0.22, zwart, 0.16); D(0.036, 0.12, 0.05, 0, -0.1, 0.03, zwart, -0.25); D(0.06, 0.13, 0.03, 0, -0.012, 0.36, zwart); D(0.032, 0.09, 0.035, 0, -0.075, -0.24, zwart, 0.1);
@@ -464,14 +470,14 @@ export function maakWapen(id) {
   } else if (id === "beer") {
     D(0.075, 0.12, 0.42, 0, 0, 0, groen); D(0.08, 0.03, 0.3, 0, 0.07, 0, zwart); C(0.024, 0.42, 0, 0.02, -0.42, grijs); for (let i = 0; i < 6; i++) C(0.029, 0.015, 0, 0.02, -0.26 - i * 0.055, zwart); C(0.028, 0.08, 0, 0.02, -0.66, zwart);
     magazijn = D(0.13, 0.15, 0.16, -0.03, -0.13, -0.06, groen); D(0.04, 0.12, 0.05, 0, -0.11, 0.15, zwart, -0.3); D(0.055, 0.12, 0.2, 0, -0.02, 0.31, zwart); D(0.02, 0.05, 0.16, 0, 0.11, -0.12, zwart);
-    D(0.01, 0.22, 0.01, 0.05, -0.1, -0.5, grijs, 0.4); D(0.01, 0.22, 0.01, -0.05, -0.1, -0.5, grijs, 0.4); D(0.04, 0.02, 0.05, 0, 0.09, 0.08, zwart); R(0.03, 0, 0.165, 0.08); D(0.012, 0.035, 0.03, 0, 0.12, 0.08, zwart); g.userData.stip = [0, 0.165, 0.08]; vizier = 0.165;
+    D(0.01, 0.22, 0.01, 0.05, -0.1, -0.5, grijs, 0.4); D(0.01, 0.22, 0.01, -0.05, -0.1, -0.5, grijs, 0.4); D(0.04, 0.02, 0.05, 0, 0.09, 0.08, zwart); R(0.03, 0, 0.165, 0.08); eigen.push(D(0.012, 0.035, 0.03, 0, 0.12, 0.08, zwart)); g.userData.stip = [0, 0.165, 0.08]; vizier = 0.165;
   } else if (id === "ram") {
     D(0.055, 0.085, 0.28, 0, 0, 0, zwart); C(0.021, 0.52, 0, 0.022, -0.38, zwart); C(0.018, 0.44, 0, -0.022, -0.34, grijs); magazijn = D(0.056, 0.05, 0.17, 0, -0.022, -0.34, hout);
     D(0.04, 0.12, 0.05, 0, -0.07, 0.15, hout, -0.5); D(0.05, 0.11, 0.24, 0, -0.045, 0.29, hout, 0.12); D(0.008, 0.02, 0.01, 0, 0.052, -0.62, rood); D(0.03, 0.014, 0.05, 0, 0.05, 0.08, grijs); vizier = 0.075; mond = -0.66;
   } else if (id === "havik") {
     D(0.052, 0.08, 0.38, 0, 0, 0, grijs); D(0.056, 0.055, 0.32, 0, 0.004, -0.34, hout); C(0.013, 0.28, 0, 0.014, -0.62, zwart); C(0.021, 0.08, 0, 0.014, -0.78, grijs);
     magazijn = D(0.036, 0.13, 0.085, 0, -0.095, -0.08, zwart, 0.1); D(0.038, 0.12, 0.05, 0, -0.09, 0.14, hout, -0.35); D(0.046, 0.1, 0.24, 0, -0.025, 0.31, hout, 0.08); D(0.046, 0.03, 0.12, 0, 0.045, 0.3, zwart);
-    D(0.04, 0.025, 0.1, 0, 0.055, -0.04, zwart); C(0.024, 0.13, 0, 0.098, -0.04, zwart); C(0.021, 0.004, 0, 0.098, -0.107, lens); R(0.024, 0, 0.098, 0.03); R(0.024, 0, 0.148, -0.03); g.userData.stip = [0, 0.148, -0.03]; vizier = 0.148; mond = -0.82;
+    D(0.04, 0.025, 0.1, 0, 0.055, -0.04, zwart); eigen.push(C(0.024, 0.13, 0, 0.098, -0.04, zwart), C(0.021, 0.004, 0, 0.098, -0.107, lens)); R(0.024, 0, 0.098, 0.03); R(0.024, 0, 0.148, -0.03); g.userData.stip = [0, 0.148, -0.03]; vizier = 0.148; mond = -0.82;
   } else if (id === "kraker") {
     D(0.052, 0.08, 0.34, 0, 0, 0, zwart); D(0.048, 0.03, 0.26, 0, 0.05, 0.02, grijs); D(0.056, 0.06, 0.2, 0, 0, -0.27, hout); C(0.015, 0.2, 0, 0.045, -0.26, zwart); C(0.012, 0.3, 0, 0.012, -0.5, grijs); C(0.02, 0.07, 0, 0.012, -0.64, zwart);
     magazijn = D(0.036, 0.13, 0.08, 0, -0.095, -0.1, rood, 0.3); const punt = D(0.035, 0.1, 0.07, 0, -0.1, -0.035, rood, 0.35); g.remove(punt); magazijn.add(punt);
@@ -500,7 +506,7 @@ export function maakWapen(id) {
     for (let i = 0; i < 4; i++) C(id === "walrus" ? 0.04 : 0.028, 0.014, 0, 0.02, -0.44 - i * 0.05, zwart); mond = -0.42 - l; C(0.03, 0.08, 0, 0.02, mond + 0.03, zwart);
     if (id === "zwijn") { magazijn = C(0.095, 0.08, 0, -0.14, -0.06, grijs); magazijn.rotation.set(0, 0, Math.PI / 2); } else magazijn = D(id === "stier" ? 0.17 : 0.1, id === "stier" ? 0.18 : 0.15, id === "stier" ? 0.2 : 0.14, id === "stier" ? -0.04 : 0, -0.15, -0.06, id === "stier" ? groen : zwart);
     D(0.04, 0.12, 0.05, 0, -0.11, 0.15, zwart, -0.3); D(0.056, 0.13, 0.2, 0, -0.02, 0.31, id === "walrus" ? hout : m); for (const x of [-0.05, 0.05]) D(0.011, 0.22, 0.011, x, -0.1, -0.5, grijs, 0.4);
-    D(0.04, 0.02, 0.05, 0, 0.1, 0.06, zwart); D(0.012, 0.035, 0.03, 0, 0.12, 0.06, zwart); R(0.03, 0, 0.165, 0.06); g.userData.stip = [0, 0.165, 0.06]; vizier = 0.165;
+    D(0.04, 0.02, 0.05, 0, 0.1, 0.06, zwart); eigen.push(D(0.012, 0.035, 0.03, 0, 0.12, 0.06, zwart)); R(0.03, 0, 0.165, 0.06); g.userData.stip = [0, 0.165, 0.06]; vizier = 0.165;
   } else if (id === "spin") {
     D(0.036, 0.05, 0.22, 0, 0.02, -0.04, zwart); D(0.034, 0.03, 0.16, 0, -0.016, -0.03, rood); magazijn = D(0.03, 0.2, 0.045, 0, -0.12, 0.04, grijs, -0.15); C(0.013, 0.06, 0, 0.022, -0.17, grijs); D(0.012, 0.012, 0.14, 0, 0.02, 0.13, grijs); D(0.012, 0.07, 0.012, 0, -0.005, 0.2, grijs);
     D(0.006, 0.012, 0.01, 0, 0.05, -0.14, rood); for (const x of [-0.011, 0.011]) D(0.008, 0.012, 0.01, x, 0.05, 0.05, zwart); vizier = 0.064; mond = -0.2;
@@ -522,8 +528,63 @@ export function maakWapen(id) {
     D(0.034, 0.055, 0.12, 0, 0.01, 0.0, chroom); C(0.015, 0.2, 0, 0.026, -0.15, chroom); D(0.014, 0.022, 0.19, 0, 0.0, -0.145, chroom); magazijn = C(0.034, 0.062, 0, 0.004, -0.005, grijs);
     D(0.036, 0.13, 0.05, 0, -0.075, 0.075, hout, -0.35); D(0.006, 0.014, 0.02, 0, 0.05, -0.235, rood); D(0.012, 0.024, 0.02, 0, 0.045, 0.065, zwart); vizier = 0.066; mond = -0.26;
   }
-  if (g.userData.stip) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.0022, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff3418, toneMapped: false })); s.position.set(...g.userData.stip); g.add(s); }
-  Object.assign(g.userData, { mond, vizier, magazijn, magY: magazijn.position.y });
+  const stip = (x, y, z, r = 0.0022) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff3418, toneMapped: false })); s.position.set(x, y, z); g.add(s); return s; };
+  if (g.userData.stip) eigen.push(stip(...g.userData.stip));
+  const kort = mond > -0.3;
+  if (opzet) {
+    // Elk wapen heeft een andere vorm, dus we meten eerst waar de boven-, voor- en onderkant zit.
+    const doos = (k) => { k.updateMatrixWorld(true); return new THREE.Box3().setFromObject(k); };
+    const past = opzet.vizier && !(opzet.vizier === "1x" && eigen.length);         // 1x: heeft het wapen zelf al een rode stip, dan blijft die
+    if (past) for (const k of eigen) g.remove(k);
+    const delen = g.children.map(doos), alles = delen.reduce((u, d) => u.union(d), new THREE.Box3());
+    const bij = (z, half = 0.02) => delen.filter((d) => d.min.z < z + half && d.max.z > z - half && d.min.x < 0.012 && d.max.x > -0.012);
+    const top = (z) => Math.max(0, ...bij(z).map((d) => d.max.y)), onder = (z) => Math.min(0, ...bij(z).map((d) => d.min.y));
+    const vz = g.userData.stip?.[2] ?? -0.02;
+    if (past && opzet.vizier === "geen") {
+      if (eigen.length) {                       // keep en korrel in plaats van de rode stip
+        const voor = Math.max(mond + 0.16, -0.36), y = Math.max(top(voor), top(0.06), top(vz), alles.max.y) + 0.016;
+        const korrel = top(voor), keep = top(0.06);
+        D(0.006, y - korrel + 0.01, 0.01, 0, (y + korrel - 0.01) / 2, voor); D(0.004, 0.005, 0.011, 0, y - 0.0025, voor, rood);
+        D(0.036, y - keep - 0.006, 0.014, 0, (y + keep - 0.014) / 2, 0.06); for (const x of [-0.0125, 0.0125]) D(0.009, 0.016, 0.014, x, y - 0.006, 0.06); vizier = y;
+      }
+    } else if (past) {
+      const r = { "0.5x": 0.02, "1x": 0.025, "1.5x": 0.034 }[opzet.vizier], voet = top(vz), y = Math.max(voet + r + 0.012, alles.max.y + r * 0.65), l = opzet.vizier === "1.5x" ? 0.13 : 0.05;
+      D(0.038, y - r - voet + 0.022, l * 0.8, 0, (y - r + voet - 0.014) / 2, vz);
+      if (opzet.vizier === "0.5x") { for (const x of [-r - 0.002, r + 0.002]) D(0.005, 2 * r, 0.03, x, y, vz); D(2 * r + 0.009, 0.005, 0.03, 0, y + r, vz); D(2 * r + 0.009, 0.005, 0.03, 0, y - r, vz); stip(0, y, vz); }
+      else {
+        const buis = (straal1, straal2, lang, z) => { const k = new THREE.Mesh(new THREE.CylinderGeometry(straal2, straal1, lang, 24, 1, true).rotateX(Math.PI / 2), kijkbuis); k.position.set(0, y, z); g.add(k); };      // open buis, daar kijk je doorheen
+        const rand = (straal, z) => { const k = new THREE.Mesh(new THREE.TorusGeometry(straal, 0.003, 8, 28), zwart); k.position.set(0, y, z); g.add(k); };
+        if (opzet.vizier === "1x") { buis(r, r, l, vz); rand(r, vz - l / 2); rand(r, vz + l / 2); }
+        else {
+          buis(r, r, l * 0.6, vz + l * 0.2); buis(r, r * 1.3, l * 0.4, vz - l * 0.3); rand(r, vz + l / 2); rand(r * 1.3, vz - l / 2); D(0.018, 0.014, 0.018, 0, y + r + 0.004, vz + 0.01); D(0.014, 0.018, 0.018, r + 0.004, y, vz + 0.01);
+          for (const [b, h, x, dy] of [[0.012, 0.0009, -0.014, 0], [0.012, 0.0009, 0.014, 0], [0.0009, 0.014, 0, -0.014]]) D(b, h, 0.0009, x, y + dy, vz);       // dradenkruis
+        }
+        const glas = new THREE.Mesh(new THREE.CircleGeometry(r, 24), kijkglas); glas.position.set(0, y, vz - l / 2 + 0.002); g.add(glas); stip(0, y, vz, 0.0019);
+      }
+      vizier = y;
+    }
+    const heeft = (o) => opzet.extra.includes(o), mag = doos(magazijn), pomp = id === "ram" || id === "snoek";
+    if (heeft("magazijn")) {
+      if (pomp) C(0.021, 0.3, 0, -0.021, mond + 0.17, grijs);                      // langere buis onder de loop
+      else if (id === "donder" || id === "zwijn" || id === "klap") magazijn.scale.set(1.22, 1.22, 1.22);       // dikkere trommel
+      else if (id === "otter") { magazijn.scale.y = 1.6; magazijn.position.y += 0.004; }
+      else { const h = magazijn.geometry.parameters.height; magazijn.scale.y = 1.45; magazijn.position.y -= h * 0.225 * Math.cos(magazijn.rotation.x); magazijn.position.z -= h * 0.225 * Math.sin(magazijn.rotation.x); }
+    }
+    if (heeft("grip")) {
+      const z = GRIPPLEK[id] ?? (pomp || id === "dubbel" ? mag.getCenter(new THREE.Vector3()).z : kort ? mond + 0.05 : Math.max(mond + 0.12, Math.min(mag.min.z, -0.12) - 0.09)), y = onder(z);
+      D(0.034, 0.014, 0.07, 0, y - 0.003, z, grijs); D(0.03, kort ? 0.06 : 0.1, 0.034, 0, y - (kort ? 0.036 : 0.056), z, zwart, 0.12); if (!kort) D(0.034, 0.012, 0.038, 0, y - 0.108, z - 0.006, grijs);
+    }
+    if (heeft("stock")) {
+      const z = alles.max.z;
+      if (PISTOLEN.has(id)) { for (const y of [0.012, -0.03]) D(0.01, 0.012, 0.27, 0, y, z + 0.045, grijs); D(0.034, 0.1, 0.022, 0, -0.018, z + 0.185, zwart); }
+      else { const achter = delen.filter((d) => d.max.z > z - 0.03), h = Math.max(...achter.map((d) => d.max.y)), l = Math.min(...achter.map((d) => d.min.y)); D(0.046, h - l + 0.03, 0.03, 0, (h + l) / 2 - 0.012, z + 0.012, grijs); D(0.05, h - l + 0.036, 0.022, 0, (h + l) / 2 - 0.012, z + 0.036, zwart); }
+    }
+    if (heeft("demper")) {
+      const z = alles.min.z, punt = delen.filter((d) => d.min.z < z + 0.012).reduce((u, d) => u.union(d), new THREE.Box3()), m = punt.getCenter(new THREE.Vector3()), r = Math.max(0.021, (punt.max.x - punt.min.x) / 2 + 0.004), l = kort ? 0.13 : 0.19;
+      C(r, l, 0, m.y, z - l / 2 + 0.015, zwart); for (const k of [0.03, l - 0.025]) C(r + 0.0015, 0.01, 0, m.y, z + 0.015 - k, grijs); mond = z - l + 0.01;
+    }
+  }
+  Object.assign(g.userData, { mond, vizier, magazijn, kort, magY: magazijn.position.y });
   return g;
 }
 

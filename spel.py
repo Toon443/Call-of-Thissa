@@ -1,4 +1,5 @@
 """De spelregels: spelers, lobby's en de spelmodi (Team Deathmatch, Infected, Prophunt en Gun Game)."""
+import functools
 import json
 import math
 import random
@@ -13,6 +14,7 @@ CONFIG = json.loads((Path(__file__).parent / "wapens.json").read_text(encoding="
 WAPENS, WERPWAPENS, SKINS = CONFIG["wapens"], CONFIG["werpwapens"], CONFIG["skins"]
 WAPEN_LIJST = list(WAPENS)
 PERKS = CONFIG["perks"]            # je kiest er één in je class
+VIZIEREN, OPZETSTUKKEN = CONFIG["vizieren"], CONFIG["opzetstukken"]
 STREAKS = CONFIG["streaks"]       # beloningen voor kills achter elkaar, zonder dood te gaan
 # Gun Game: alle wapens op volgorde van soort, met het mes als laatste.
 GUNGAME = [w for groep in CONFIG["gungame_groepen"] for w in WAPENS if WAPENS[w]["groep"] == groep] + ["mes"]
@@ -48,6 +50,31 @@ DRONE_HOOGTE = 12.0       # hoger mag een drone niet
 BEWEEGT, HURKT, RICHT, LUCHT, SPRINT = 1, 2, 4, 8, 16
 
 
+# ---------- opzetstukken ----------
+def geldige_opzet(wapen, keuze):
+    """Houd alleen over wat echt op dit wapen past: één vizier (niet op een sniper) en maximaal 2 opzetstukken."""
+    keuze = keuze if isinstance(keuze, dict) else {}
+    vizier, extra = keuze.get("vizier"), keuze.get("extra")
+    if WAPENS[wapen]["groep"] == "sniper":
+        vizier = None
+    elif vizier not in VIZIEREN:
+        vizier = "1x"
+    extra = extra if isinstance(extra, list) else []
+    past = [o for o in OPZETSTUKKEN if o in extra and o not in WAPENS[wapen].get("niet", [])]
+    return {"vizier": vizier, "extra": past[:CONFIG["max_opzet"]]}
+
+
+@functools.cache
+def met_opzet(wapen, extra):
+    """De eigenschappen van een wapen met deze opzetstukken (zelfde regels als metOpzet in static/main.js).
+    Zoom, terugslag en lopen tijdens het richten rekent de browser uit; de server heeft die niet nodig."""
+    info = dict(WAPENS[wapen])
+    for o in extra:
+        info["magazijn"] = math.ceil(info["magazijn"] * OPZETSTUKKEN[o].get("magazijn", 1))
+        info["gedempt"] = info.get("gedempt", False) or OPZETSTUKKEN[o].get("gedempt", False)
+    return info
+
+
 class Speler:
     def __init__(self, sid, naam, stuur=None):
         self.id = sid
@@ -58,10 +85,12 @@ class Speler:
         self.team = 0             # team in het potje
         self.thuis = 0            # team in de lobby
         self.wordt_besmet = False
-        self.uitrusting = {"wapen": "vk7", "pistool": "p9", "werp": "granaat", "skin": "jungle", "perk": "handen"}
+        self.uitrusting = {"wapen": "vk7", "pistool": "p9", "werp": "granaat", "skin": "jungle", "perk": "handen",
+                           "opzet": {}}
         self.kills = self.deaths = 0
         self.trede = 0            # Gun Game: bij welk wapen je bent (0 = het eerste)
         self.leven_nr = 0
+        self.opzet = {}           # opzetstukken van dit leven: wapen -> vizier en extra
         self.reset()
 
     def reset(self):
@@ -99,14 +128,19 @@ class Speler:
         if (nieuw["wapen"] in WAPENS and WAPENS[nieuw["wapen"]]["groep"] not in ("pistool", "mes", "streak")
                 and nieuw["pistool"] in WAPENS and WAPENS[nieuw["pistool"]]["groep"] == "pistool"
                 and nieuw["werp"] in WERPWAPENS and nieuw["skin"] in SKINS and nieuw["perk"] in PERKS):
+            opzet = nieuw["opzet"] if isinstance(nieuw["opzet"], dict) else {}
+            nieuw["opzet"] = {w: geldige_opzet(w, opzet.get(w)) for w in (nieuw["wapen"], nieuw["pistool"])}
             self.uitrusting = nieuw
 
     def perk_waarde(self, naam, anders):
         """Wat doet je perk met 'naam'? Heb je die perk niet, dan krijg je 'anders' terug."""
         return PERKS.get(self.perk, {}).get(naam, anders)
 
+    def wapen_info(self, wapen):
+        return met_opzet(wapen, tuple(self.opzet.get(wapen, {}).get("extra", ())))
+
     def wapen(self):
-        return WAPENS[self.wapens[self.hand]]
+        return self.wapen_info(self.wapens[self.hand])
 
     def hoogte(self):
         if self.prop:
@@ -241,7 +275,7 @@ class Lobby:
                 bot.uitrusting = {
                     "wapen": random.choice([w for w in WAPENS if WAPENS[w]["groep"] == groep]),
                     "pistool": "p9", "werp": "granaat", "skin": random.choice(list(SKINS)),
-                    "perk": None}
+                    "perk": None, "opzet": {}}
                 self.spelers[bot.id] = bot
                 if self.fase in ("aftellen", "bezig") and self.mag_spawnen(bot, time.perf_counter()):
                     self.spawn(bot, time.perf_counter())
@@ -258,7 +292,7 @@ class Lobby:
             "host": self.host, "fase": self.fase, "modus": self.modus, "doel": self.doel, "minuten": self.minuten,
             "niveau": self.niveau, "score": self.score, "kaart": self.wereld.id,
             "rondes": self.rondes, "ronde": self.ronde, "prop_team": self.prop_team,
-            "spelers": [{"id": s.id, "naam": s.naam, "team": s.team, "uit": s.uitrusting,
+            "spelers": [{"id": s.id, "naam": s.naam, "team": s.team, "uit": s.uitrusting, "opzet": s.opzet,
                          "bot": s.is_bot, "k": s.kills, "d": s.deaths, "n": s.trede}
                         for s in self.spelers.values()],
         })
@@ -423,7 +457,8 @@ class Lobby:
                 s.herlaad_klaar = s.hand = 0
                 s.brein = {}
                 self.geef_wapens(s)
-                s.stuur({"t": "wapens", "wapens": s.wapens, "granaten": s.granaten, "werp": s.werp})
+                s.stuur({"t": "wapens", "wapens": s.wapens, "granaten": s.granaten, "werp": s.werp,
+                         "opzet": s.opzet})
                 self.stuur({"t": "besmet", "id": s.id})
                 besmet = [s]
         else:
@@ -455,7 +490,13 @@ class Lobby:
             s.granaten = 0
         elif self.modus == "gungame":         # één wapen tegelijk, voor iedereen dezelfde volgorde
             s.wapens, s.granaten = [GUNGAME[min(s.trede, len(GUNGAME) - 1)]], 0
-        s.munitie = [[WAPENS[w]["magazijn"], WAPENS[w]["reserve"]] for w in s.wapens]
+        opzet = {}
+        if self.modus in CONFIG["opzet_modi"]:
+            opzet = {w: s.uitrusting["opzet"][w] for w in s.wapens if w in s.uitrusting["opzet"]}
+        if opzet != s.opzet:                  # iedereen moet zien wat er op je wapen zit
+            s.opzet = opzet
+            self.stuur({"t": "opzet", "id": s.id, "opzet": opzet})
+        s.munitie = [[s.wapen_info(w)["magazijn"], WAPENS[w]["reserve"]] for w in s.wapens]
 
     def vijand_van(self, a, b):
         """In Gun Game is iedereen je vijand, anders alleen het andere team."""
@@ -514,6 +555,7 @@ class Lobby:
             self.stuur_lobby()
         s.stuur({"t": "spawn", "x": s.x, "y": s.y, "z": s.z, "yaw": s.yaw, "leven": s.leven_nr,
                  "wapens": s.wapens, "granaten": s.granaten, "werp": s.werp, "perk": s.perk,
+                 "opzet": s.opzet,
                  "prop": s.prop, "wissels": s.wissels})
 
     def beweeg(self, s, m, nu):
@@ -635,7 +677,7 @@ class Lobby:
                 punten = wapen["schade"] * factor * (wapen["hoofd"] if hoofd else 1)
                 oud = schade.get(geraakt.id, (0, False))
                 schade[geraakt.id] = (oud[0] + punten, oud[1] or hoofd)
-        self.stuur({"t": "schot", "id": s.id, "w": wapen_id,
+        self.stuur({"t": "schot", "id": s.id, "w": wapen_id, "stil": int(wapen.get("gedempt", False)),
                     "o": [round(v, 2) for v in o], "e": einden}, behalve=s)
         for vid, (punten, hoofd) in schade.items():
             self.doe_schade(self.spelers[vid], punten, s, wapen_id, hoofd, nu)

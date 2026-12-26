@@ -55,8 +55,9 @@ const SCHOT = {   // filter, duur, toon, hardheid
   mes: [1600, 0.16, 0, 0.35], werper: [900, 0.22, 170, 0.7],
   p9: [5600, 0.12, 240, 0.4], klap: [3000, 0.3, 120, 0.7],
 };
-export function schot(wapen, afstand = 0, pan = 0) {
+export function schot(wapen, afstand = 0, pan = 0, demper = false) {
   const [f, d, t, h] = SCHOT[wapen] ?? SCHOT.vk7;
+  if (demper) { knal(h * 0.4 / (1 + afstand * 0.2), pan, Math.min(1500, f * 0.45), d * 0.65, t * 1.2); return; }      // zachter, doffer en minder ver te horen
   knal(h / (1 + afstand * 0.09), pan, f / (1 + afstand * 0.03), d + afstand * 0.004, t);
 }
 export const boem = (afstand, pan) => knal(1.3 / (1 + afstand * 0.05), pan, 1400, 1.1, 60);

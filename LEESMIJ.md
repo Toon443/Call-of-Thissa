@@ -44,6 +44,19 @@ Als prop: muiswiel of 1 t/m 0 prop kiezen, E veranderen, Q of rechtermuis vastze
 
 ## Je class
 Kies in het menu een hoofdwapen, een pistool, een granaat of flashbang, een perk en een skin.
+
+### Opzetstukken
+Elk wapen heeft één vizier en daarnaast maximaal 2 opzetstukken. Het spel onthoudt je keuze per wapen.
+- **Vizier**: geen (geen zoom), 0,5x (halve zoom), 1x (de gewone zoom) of 1,5x. Snipers houden hun eigen kijker met 1x en 2x.
+- **Demper**: je schot klinkt zachter, vijanden zien je kogels niet vliegen en je komt niet op hun minimap als je schiet.
+  Met een UAV zien ze je wel. De Fret en de Uil hebben al een demper.
+- **Groter magazijn**: de helft meer kogels per magazijn. Past niet op de Dubbelloop.
+- **Grip**: 40% minder terugslag.
+- **Stock**: je loopt bijna net zo snel als normaal terwijl je richt.
+
+Opzetstukken werken niet in Gun Game: daar heeft iedereen dezelfde wapens. Bots hebben er geen.
+
+### Perks
 Je hebt één perk tegelijk, en wisselen telt vanaf je volgende leven:
 - **Snelle handen**: je herlaadt 40% sneller.
 - **Extra granaat**: je krijgt één granaat of flashbang extra.
@@ -66,7 +79,7 @@ L3 tijdens het richten met een sniper: 1x of 2x zoom. Pijl links start je drone,
 Als prop: pijl links en rechts prop kiezen, driehoek veranderen, L2 vastzetten, R2 fluiten, R1 flashbang.
 
 ## Zelf aanpassen
-- `wapens.json`: alle wapens, werpwapens en skins (schade, tempo, magazijn, kleuren), de perks en de kill streaks. Met `gungame_groepen` kies je de volgorde in Gun Game. Een makkelijke plek om te beginnen.
+- `wapens.json`: alle wapens, werpwapens en skins (schade, tempo, magazijn, kleuren), de opzetstukken (`vizieren` en `opzetstukken`), de perks en de kill streaks. Met `gungame_groepen` kies je de volgorde in Gun Game. Een makkelijke plek om te beginnen.
 - `spel.py`: de spelregels. Bovenaan staan getallen zoals `LEVEN`, `VERSTOPTIJD` en `PROP_WISSELS`.
 - `kaarten.py`: de maps, elk een lijst met blokken en props.
 - `props.json`: naam en maat van alle props. Hoe ze eruitzien staat in `static/props.js`.
