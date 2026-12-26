@@ -181,3 +181,11 @@ dialog{padding:14px}
 }
 @media(max-width:760px){.opties{grid-template-columns:1fr 1fr;padding:14px}.uitnodigen{gap:12px;padding:14px}#lobby .knoppen{padding:12px 14px}.team li{display:block;font-size:16px}.team li span{display:block;font-size:13px}#menu{padding-top:max(16px,env(safe-area-inset-top))}.extra{grid-template-columns:1fr}.wapens{grid-template-columns:1fr 1fr}}
 .aanraak #lobby .knoppen{position:sticky;bottom:0;background:var(--petrol);padding-bottom:max(12px,env(safe-area-inset-bottom))}
+
+/* ---------- controller ---------- */
+.padkeuze{outline:4px solid #fff!important;outline-offset:3px;box-shadow:0 0 0 3px var(--diep)}
+.aanraak.potje.pad #duim{opacity:0;pointer-events:none}
+#pauze .paduitleg,.pad #pauze dl,.pad .duimuitleg,.pad .padtip{display:none}
+.pad #pauze .paduitleg{display:grid}
+.padtip{font-size:15px;color:#d3e2e0}
+.aanraak.pad #lobby .knoppen{position:static}

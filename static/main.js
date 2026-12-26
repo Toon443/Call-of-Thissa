@@ -38,7 +38,8 @@ const flitsLamp = new THREE.PointLight(0xffb45a, 0, 9); scene.add(flitsLamp);
 // Telefoon of tablet? Dan verschijnen er knoppen op het scherm. Bij een laptop met
 // aanraakscherm telt wat je het laatst gebruikte: je vinger of je muis.
 let aanraak = matchMedia("(pointer: coarse)").matches;
-const inst = { gevoelig: +lees("gevoelig", 1), volume: +lees("volume", 0.6), fov: +lees("fov", 80), mooi: lees("mooi", aanraak ? "0" : "1") === "1" };
+let pad = false;                    // speel je nu met een controller?
+const inst = { gevoelig: +lees("gevoelig", 1), padgevoel: +lees("padgevoel", 1), volume: +lees("volume", 0.6), fov: +lees("fov", 80), mooi: lees("mooi", aanraak ? "0" : "1") === "1" };
 // Op een breed telefoonscherm zou het beeld te ver uitrekken; daarom begrenzen we de kijkhoek.
 const basisFov = () => (camera.aspect > 1.78 ? 2 * Math.atan(Math.tan(inst.fov * Math.PI / 360) * 1.78 / camera.aspect) * 180 / Math.PI : inst.fov);
 function maat() {
@@ -53,7 +54,7 @@ function pasInstToe() {
   if (zon.castShadow !== inst.mooi) zon.castShadow = inst.mooi;
   maat();
 }
-for (const id of ["gevoelig", "volume", "fov"]) { $(id).value = inst[id]; $(id).oninput = () => { inst[id] = +$(id).value; bewaar(id, inst[id]); pasInstToe(); }; }
+for (const id of ["gevoelig", "padgevoel", "volume", "fov"]) { $(id).value = inst[id]; $(id).oninput = () => { inst[id] = +$(id).value; bewaar(id, inst[id]); pasInstToe(); }; }
 $("mooi").checked = inst.mooi; $("mooi").onchange = () => { inst.mooi = $("mooi").checked; bewaar("mooi", inst.mooi ? "1" : "0"); pasInstToe(); };
 pasInstToe();
 
@@ -316,7 +317,7 @@ const toetsen = { muis: false, richt: false };
 function startPotje() {
   inPotje = true; document.body.classList.add("potje"); snaps = []; vorigeTel = -1; fase = "aftellen"; $("feed").replaceChildren();
   toon(""); $("hud").hidden = false; $("scorebord").hidden = true; $("classkeuze").close();
-  tekenStand(); poppetjesBijwerken(); pakMuis();
+  tekenStand(); poppetjesBijwerken(); pakMuis(); blijfWakker();
 }
 function stopPotje() {
   inPotje = duimSpel = false; document.body.classList.remove("potje"); laatLos(); ik.leeft = false; fase = ""; document.exitPointerLock?.();
@@ -324,34 +325,34 @@ function stopPotje() {
   for (const id in poppen) { scene.remove(poppen[id].groep); } poppen = {};
   for (const id in granaatBollen) scene.remove(granaatBollen[id]); granaatBollen = {};
 }
-let duimSpel = false;      // speel je nu met aanraking (en staat het menu dus dicht)?
-const vast = () => (aanraak ? duimSpel : document.pointerLockElement === $("beeld"));
+let duimSpel = false;      // speel je nu met aanraking of controller (en staat het menu dus dicht)?
+const vast = () => (aanraak || pad ? duimSpel : document.pointerLockElement === $("beeld"));
 function pakMuis() {
   geluid.start();
-  if (aanraak) { duimSpel = true; $("pauze").hidden = true; return; }
+  if (aanraak || pad) { duimSpel = true; $("pauze").hidden = true; return; }
   Promise.resolve($("beeld").requestPointerLock()).catch(() => {});
   setTimeout(() => { if (inPotje && !vast() && fase !== "einde") $("pauze").hidden = false; }, 300);
 }
 $("verder").onclick = () => { if (inPotje && !vast()) { volScherm(); pakMuis(); } };
 $("beeld").onclick = () => { if (inPotje && !vast() && !aanraak) pakMuis(); };
 document.addEventListener("pointerlockchange", () => {
-  if (aanraak) return;
+  if (aanraak || pad) return;
   for (const k in toetsen) toetsen[k] = false;
   $("pauze").hidden = vast() || !inPotje || fase === "einde"; $("verder").textContent = "Verder spelen";
 });
 addEventListener("mousemove", (e) => {
-  if (aanraak || !vast() || !ik.leeft || Math.abs(e.movementX) > 500) return;
+  if (aanraak || pad || !vast() || !ik.leeft || Math.abs(e.movementX) > 500) return;
   const g = 0.0021 * inst.gevoelig * (camera.fov / basisFov());
   ik.yaw -= e.movementX * g; ik.pitch = klem(ik.pitch - e.movementY * g, -1.5, 1.5);
   ik.zwaaiX = klem(ik.zwaaiX + e.movementX * 0.00022, -0.04, 0.04); ik.zwaaiY = klem(ik.zwaaiY + e.movementY * 0.00022, -0.04, 0.04);
 });
-addEventListener("mousedown", (e) => { if (aanraak || !vast()) return; if (e.button === 0) { toetsen.muis = true; toetsen.klik = nu(); } if (e.button === 2) toetsen.richt = true; });
+addEventListener("mousedown", (e) => { if (aanraak || pad || !vast()) return; if (e.button === 0) { toetsen.muis = true; toetsen.klik = nu(); } if (e.button === 2) toetsen.richt = true; });
 addEventListener("mouseup", (e) => { if (aanraak) return; if (e.button === 0) toetsen.muis = false; if (e.button === 2) toetsen.richt = false; });
 addEventListener("contextmenu", (e) => { if (inPotje) e.preventDefault(); });
 addEventListener("wheel", () => { if (vast()) wissel(1 - ik.hand); }, { passive: true });
 addEventListener("keydown", (e) => {
   if (!inPotje) return;
-  if (e.code === "Tab") { e.preventDefault(); if (fase !== "einde") { $("bordtitel").textContent = "Tussenstand"; tekenBord(); $("scorebord").hidden = false; } }
+  if (e.code === "Tab") { e.preventDefault(); toonStand(); }
   if (!vast()) return;
   e.preventDefault(); toetsen[e.code] = true;
   if (e.repeat) return;
@@ -361,6 +362,8 @@ addEventListener("keydown", (e) => {
   if (e.code === "KeyC") ik.bukt = !ik.bukt;
   if (e.code === "KeyG") gooi();
 });
+function toonStand() { if (fase !== "einde") { $("bordtitel").textContent = "Tussenstand"; tekenBord(); $("scorebord").hidden = false; } }
+function openPauze() { laatLos(); duimSpel = false; $("verder").textContent = "Verder spelen"; $("pauze").hidden = false; }
 function gooi() {
   if (ik.granaten > 0 && ik.leeft && fase === "bezig") { ik.granaten--; stuurStaat(); stuur({ t: "g", d: kijk(ik.yaw, ik.pitch + 0.08) }); ik.wissel = nu() + 0.25; tekenMunitie(); }
 }
@@ -375,7 +378,7 @@ function zetAanraak(v) {
   aanraak = v; document.body.classList.toggle("aanraak", v); laatLos(); maat();
   if (inPotje) { duimSpel = false; $("pauze").hidden = fase === "einde"; }
 }
-addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") zetAanraak(true); else if (e.pointerType === "mouse") zetAanraak(false); if (aanraak && inPotje) geluid.start(); }, true);
+addEventListener("pointerdown", (e) => { zetPad(false); if (e.pointerType === "touch") zetAanraak(true); else if (e.pointerType === "mouse") zetAanraak(false); if (aanraak && inPotje) geluid.start(); }, true);
 zetAanraak(aanraak);
 async function volScherm() {        // op iPhone bestaat dit niet; dan speel je gewoon in de browser
   if (!aanraak || document.fullscreenElement) return;
@@ -413,8 +416,8 @@ vinger("k_buk", () => { ik.bukt = !ik.bukt; }, veeg);
 vinger("k_herlaad", () => herlaad());
 vinger("k_wissel", () => wissel(1 - ik.hand));
 vinger("k_werp", () => gooi(), veeg);
-vinger("k_menu", null, null, () => { laatLos(); duimSpel = false; $("verder").textContent = "Verder spelen"; $("pauze").hidden = false; });
-vinger("k_stand", () => { if (fase !== "einde") { $("bordtitel").textContent = "Tussenstand"; tekenBord(); $("scorebord").hidden = false; } }, null, () => { if (fase !== "einde") $("scorebord").hidden = true; });
+vinger("k_menu", null, null, () => openPauze());
+vinger("k_stand", () => toonStand(), null, () => { if (fase !== "einde") $("scorebord").hidden = true; });
 // Mikhulp voor duimen: het beeld draait iets langzamer als je bijna op een zichtbare vijand mikt.
 function mikHulp() {
   const o = [ik.x, ik.y + oogHoogte(), ik.z], k = kijk(ik.yaw, ik.pitch);
@@ -430,6 +433,126 @@ function tekenDuim() {
   $("k_richt").hidden = !!wapen().bereik; $("k_herlaad").hidden = !!wapen().bereik; $("k_wissel").hidden = ik.wapens[0] === ik.wapens[1];
   $("k_werp").hidden = ik.granaten <= 0; $("k_werp").textContent = `${ik.werp === "flash" ? "Flash" : "Granaat"} ${ik.granaten}`;
 }
+
+// ---------- spelen met een controller (PlayStation, en andere die de browser herkent) ----------
+// Knopnummers van de Gamepad API: https://w3c.github.io/gamepad/#remapping
+const KNOP = { kruis: 0, rondje: 1, vierkant: 2, driehoek: 3, l1: 4, r1: 5, l2: 6, r2: 7, share: 8, options: 9, l3: 10, op: 12, neer: 13, links: 14, rechts: 15, touchpad: 17 };
+const DODE_ZONE = 0.15;             // zo ver mag een stick scheef staan zonder dat er iets gebeurt
+let padVorig = {}, padStand = false;
+function zetPad(v) {
+  if (v === pad) return;
+  const speelde = vast();
+  pad = v; document.body.classList.toggle("pad", v); laatLos(); kiesPad(null);
+  if (padStand) { padStand = false; if (fase !== "einde") $("scorebord").hidden = true; }
+  if (!inPotje) return;
+  if (!aanraak) {                   // op een computer wissel je tussen muis en controller
+    duimSpel = v && speelde;
+    if (v) document.exitPointerLock?.(); else if (fase !== "einde") $("pauze").hidden = false;
+  }
+  tekenMunitie();
+}
+function padStick(x, y) {           // haalt de dode zone eraf: geeft richting en kracht (0..1)
+  const l = Math.hypot(x, y); if (l < DODE_ZONE) return [0, 0, 0];
+  return [x / l, y / l, Math.min(1, (l - DODE_ZONE) / (0.95 - DODE_ZONE))];
+}
+const knopIn = (g, nr) => { const k = g.buttons[nr]; return !!k && (nr === KNOP.l2 || nr === KNOP.r2 ? k.value > 0.3 : k.pressed); };
+const padActief = (g) => Object.values(KNOP).some((nr) => knopIn(g, nr)) || g.axes.slice(0, 4).some((a) => Math.abs(a) > 0.4);
+function leesPad(dt) {
+  const pads = [...(navigator.getGamepads?.() ?? [])].filter((g) => g?.connected && g.mapping === "standard");
+  const g = pads.find(padActief) ?? pads[0];
+  if (!g) { padVorig = {}; return; }
+  if (!pad && padActief(g)) zetPad(true);
+  const nuIn = {}, druk = {};       // druk = in dit beeldje voor het eerst ingedrukt
+  for (const k in KNOP) { nuIn[k] = knopIn(g, KNOP[k]); druk[k] = nuIn[k] && !padVorig[k]; }
+  padVorig = nuIn;
+  if (!pad) return;
+  if (inPotje && vast()) padSpel(g, nuIn, druk, dt); else padMenu(g, nuIn, druk, dt);
+}
+function padSpel(g, nuIn, druk, dt) {
+  const [lx, ly, l] = padStick(g.axes[0], g.axes[1]), [rx, ry, r] = padStick(g.axes[2], g.axes[3]);
+  stick.x = lx * l; stick.z = ly * l;
+  toetsen.richt = nuIn.l2; toetsen.muis = nuIn.r2;
+  if (druk.r2) toetsen.klik = nu();
+  if (druk.l3) { stick.ren = true; ik.bukt = false; }
+  if (stick.z > -0.5 || nuIn.l2 || nuIn.r2 || ik.bukt) stick.ren = false;      // één keer L3, daarna ren je tot je stopt
+  if (druk.kruis) toetsen.Space = true; else if (!nuIn.kruis) toetsen.Space = false;
+  if (druk.rondje) ik.bukt = !ik.bukt;
+  if (druk.vierkant) herlaad();
+  if (druk.driehoek) wissel(1 - ik.hand);
+  if (druk.r1 || druk.l1) gooi();
+  if (r && ik.leeft) {              // een beetje duwen is precies mikken, helemaal duwen is snel draaien
+    const v = r ** 1.8 * inst.padgevoel * (camera.fov / basisFov()) * (ik.hulp ? 0.55 : 1) * dt;
+    ik.yaw -= rx * v * 3.6; ik.pitch = klem(ik.pitch - ry * v * 2.4, -1.5, 1.5);
+  }
+  const stand = nuIn.op || nuIn.share || nuIn.touchpad;
+  if (stand !== padStand) { padStand = stand; if (stand) toonStand(); else if (fase !== "einde") $("scorebord").hidden = true; }
+  if (druk.options && fase !== "einde") openPauze();
+}
+
+// Menu's met de controller: een wit kader springt van knop naar knop.
+let padKeuze = null, padLaag = null, padPlek = null, padHerhaal = 0, padRichting = "";
+function kiesPad(e) {
+  padKeuze?.classList.remove("padkeuze"); padKeuze = e; if (!e) return;
+  e.classList.add("padkeuze"); e.scrollIntoView({ block: "center", inline: "nearest" }); padPlek = e.getBoundingClientRect();
+}
+const midden = (r) => [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+function volgendeKnop(knoppen, richting) {
+  const a = padKeuze.getBoundingClientRect(); let beste = null, minst = Infinity;
+  for (const k of knoppen) {
+    if (k === padKeuze) continue;
+    const b = k.getBoundingClientRect();
+    const ver = { links: a.left - b.right, rechts: b.left - a.right, op: a.top - b.bottom, neer: b.top - a.bottom }[richting];
+    if (ver < -4) continue;
+    const opzij = richting === "op" || richting === "neer" ? Math.max(0, b.left - a.right, a.left - b.right) : Math.max(0, b.top - a.bottom, a.top - b.bottom);
+    const [ax, ay] = midden(a), [bx, by] = midden(b), score = ver + opzij * 3 + Math.hypot(bx - ax, by - ay) * 0.2;
+    if (score < minst) { minst = score; beste = k; }
+  }
+  return beste;
+}
+function padMenu(g, nuIn, druk, dt) {
+  const laag = $("classkeuze").open ? $("classkeuze") : ["weg", "pauze", "lobby", "menu"].map($).find((e) => !e.hidden);
+  if (!laag) { kiesPad(null); padLaag = null; return; }
+  const knoppen = [...laag.querySelectorAll("button,input,select")].filter((k) => !k.disabled && !k.readOnly && k.getClientRects().length);
+  if (!knoppen.length) return;
+  if (laag !== padLaag) { padLaag = laag; kiesPad([...laag.querySelectorAll("#start,#maak,#verder,#opnieuw,[aria-pressed=true]")].find((k) => knoppen.includes(k)) ?? knoppen[0]); }
+  else if (!knoppen.includes(padKeuze)) {      // de knop is weg of vernieuwd: pak wat er het dichtst bij staat
+    const [x, y] = padPlek ? midden(padPlek) : [0, 0], ver = (k) => { const [a, b] = midden(k.getBoundingClientRect()); return Math.hypot(a - x, b - y); };
+    kiesPad(knoppen.reduce((a, b) => (ver(b) < ver(a) ? b : a)));
+  }
+  const [x, y] = [g.axes[0], g.axes[1]], schuin = Math.abs(x) > Math.abs(y);
+  const richting = nuIn.op || (!schuin && y < -0.55) ? "op" : nuIn.neer || (!schuin && y > 0.55) ? "neer" : nuIn.links || (schuin && x < -0.55) ? "links" : nuIn.rechts || (schuin && x > 0.55) ? "rechts" : "";
+  if (richting && (richting !== padRichting || nu() > padHerhaal)) {
+    padHerhaal = nu() + (richting === padRichting ? 0.12 : 0.38);
+    if (padKeuze.type === "range" && (richting === "links" || richting === "rechts")) {
+      const stap = (padKeuze.max - padKeuze.min) / 20 * (richting === "links" ? -1 : 1);
+      padKeuze.value = +padKeuze.value + stap; padKeuze.dispatchEvent(new Event("input"));
+    } else { const k = volgendeKnop(knoppen, richting); if (k) kiesPad(k); }
+  }
+  padRichting = richting;
+  const [, ry, r] = padStick(g.axes[2], g.axes[3]); if (r) laag.scrollTop += ry * r * 900 * dt;
+  if (druk.l1 || druk.r1) {         // L1 en R1 bladeren door de wapensoorten
+    const tabs = [...laag.querySelectorAll(".tabs button")], i = tabs.findIndex((t) => t.getAttribute("aria-selected") === "true");
+    if (tabs.length) tabs[(i + (druk.r1 ? 1 : tabs.length - 1)) % tabs.length].click();
+  }
+  if (druk.kruis) {
+    const k = padKeuze;
+    if (k.tagName === "SELECT") { k.selectedIndex = (k.selectedIndex + 1) % k.options.length; k.dispatchEvent(new Event("change")); }
+    else if (k.id === "naam" || k.id === "code") meld("Tik op het vak om te typen.");
+    else if (k.type !== "range") k.click();
+  } else if (druk.rondje && laag === $("classkeuze")) laag.close();
+  else if ((druk.rondje || druk.options) && laag === $("pauze")) $("verder").click();
+}
+addEventListener("gamepadconnected", (e) => meld(e.gamepad.mapping === "standard" ? "Controller verbonden" : "Deze browser herkent je controller niet goed. Probeer Safari of Chrome."));
+addEventListener("gamepaddisconnected", () => { zetPad(false); meld("Controller losgekoppeld"); });
+
+// Met een controller raak je het scherm niet aan. Zonder dit gaat je telefoon dan vanzelf op slot.
+let wakker = null;
+async function blijfWakker() {
+  if (wakker || !aanraak || document.hidden || !navigator.wakeLock) return;
+  try { wakker = await navigator.wakeLock.request("screen"); wakker.addEventListener("release", () => { wakker = null; }); } catch {}
+}
+addEventListener("click", (e) => { if (e.isTrusted) { geluid.start(); blijfWakker(); } });      // geluid mag pas na een echte tik
+document.addEventListener("visibilitychange", blijfWakker);
 
 const wapen = () => config.wapens[ik.wapens[ik.hand]];
 function wissel(h) { if (!ik.leeft || h === ik.hand || ik.wapens[h] === ik.wapens[ik.hand]) return; ik.hand = h; ik.herlaad = 0; ik.wissel = nu(); stuur({ t: "w", h }); pakWapen(); tekenMunitie(); geluid.klik(); }
@@ -450,13 +573,14 @@ function botst(x, y, z, h) {
 function beweeg(dt) {
   const bevroren = fase !== "bezig";
   let vx = (toetsen.KeyD ? 1 : 0) - (toetsen.KeyA ? 1 : 0), vz = (toetsen.KeyS ? 1 : 0) - (toetsen.KeyW ? 1 : 0);
-  if (aanraak) { vx = stick.x; vz = stick.z; }
-  const duw = aanraak ? Math.min(1, Math.hypot(vx, vz)) : 1;      // zachtjes duwen is langzaam lopen
+  const analoog = aanraak || pad;
+  if (analoog) { vx = stick.x; vz = stick.z; }
+  const duw = analoog ? Math.min(1, Math.hypot(vx, vz)) : 1;      // zachtjes duwen is langzaam lopen
   const l = Math.hypot(vx, vz) || 1, grond = ik.opGrond;
   const h0 = ik.laag ? 1.25 : 1.8;
   ik.laag = ik.bukt || (ik.laag && botst(ik.x, ik.y + 0.01, ik.z, 1.8) !== null);
   const h = ik.laag ? 1.25 : 1.8; if (h !== h0) ik.stapY += h > h0 ? -0.55 : 0.55;
-  ik.rent = !!((aanraak ? stick.ren : toetsen.ShiftLeft && toetsen.KeyW) && !ik.laag && !toetsen.richt && !toetsen.muis && !ik.herlaad && !bevroren);
+  ik.rent = !!((analoog ? stick.ren : toetsen.ShiftLeft && toetsen.KeyW) && !ik.laag && !toetsen.richt && !toetsen.muis && !ik.herlaad && !bevroren);
   let s = 4.9 * wapen().snelheid * (ik.laag ? 0.5 : ik.rent ? 1.42 : 1) * (1 - 0.4 * ik.richt) * duw; if (bevroren) s = 0;
   const c = Math.cos(ik.yaw), n = Math.sin(ik.yaw), wx = (vx * c + vz * n) / l * s, wz = (-vx * n + vz * c) / l * s, f = 1 - Math.exp(-(grond ? 13 : 3) * dt);
   ik.vx += (wx - ik.vx) * f; ik.vz += (wz - ik.vz) * f;
@@ -502,7 +626,7 @@ function spreiding() {
 function probeerSchiet() {
   const w = wapen(), t = nu(), m = ik.munitie[ik.hand];
   const tik = toetsen.klik && t - toetsen.klik < 0.18;
-  const wil = w.auto ? toetsen.muis || (aanraak && tik) : tik || (aanraak && toetsen.muis);   // op je telefoon blijft vasthouden schieten
+  const wil = w.auto ? toetsen.muis || (aanraak && tik) : tik || (aanraak && !pad && toetsen.muis);   // op je telefoon blijft vasthouden schieten
   if (!wil || fase !== "bezig" || ik.herlaad || t < ik.volgende || t < ik.wissel + 0.35) return;
   toetsen.klik = 0;
   if (m[0] <= 0 && !w.bereik) { geluid.klik(); ik.volgende = t + 0.25; herlaad(); return; }
@@ -646,7 +770,7 @@ function tekenAnderen(dt) {
 let kortTimer;
 function kortTekst(groot, klein) { ik.kortTot = nu() + 3; middenTekst(groot, klein); clearTimeout(kortTimer); kortTimer = setTimeout(() => { if (ik.leeft && fase === "bezig") $("midden").replaceChildren(); }, 3000); }
 function middenTekst(groot, klein = "") { $("midden").replaceChildren(document.createTextNode(groot)); if (klein) $("midden").append(el("small", klein)); }
-function tekenMunitie() { const m = ik.munitie[ik.hand]; $("wapennaam").textContent = wapen().naam; $("mag").textContent = wapen().bereik ? "" : m[0]; $("reserve").textContent = wapen().bereik ? "" : m[1]; $("mag").style.color = m[0] <= wapen().magazijn * 0.25 ? "#ff7a5e" : ""; $("granaten").textContent = aanraak ? "" : ik.wapens[0] === "mes" ? (ik.wapens[1] === "mes" ? "" : "Toets 2: pistool") : `${ik.werp === "flash" ? "Flashbangs" : "Granaten"} (G): ${ik.granaten}`; }
+function tekenMunitie() { const m = ik.munitie[ik.hand]; $("wapennaam").textContent = wapen().naam; $("mag").textContent = wapen().bereik ? "" : m[0]; $("reserve").textContent = wapen().bereik ? "" : m[1]; $("mag").style.color = m[0] <= wapen().magazijn * 0.25 ? "#ff7a5e" : ""; $("granaten").textContent = aanraak && !pad ? "" : ik.wapens[0] === "mes" ? (ik.wapens[1] === "mes" ? "" : `${pad ? "Driehoek" : "Toets 2"}: pistool`) : `${ik.werp === "flash" ? "Flashbangs" : "Granaten"} (${pad ? "R1" : "G"}): ${ik.granaten}`; }
 function tekenStand() { $("s0").textContent = lobby.score[0]; $("s1").textContent = lobby.score[1]; $("stand_doel").textContent = infected() ? "Overlevers en besmetten" : `Eerste team met ${lobby.doel} kills wint`; if (!$("scorebord").hidden) tekenBord(); }
 function tekenBord() {
   $("bord").replaceChildren(...[0, 1].map((t) => {
@@ -683,6 +807,7 @@ let vorige = nu(), draai = 0.6;
 function lus() {
   requestAnimationFrame(lus);
   const t = nu(), dt = Math.min(0.05, t - vorige); vorige = t;
+  leesPad(dt);
   if (inPotje && config) {
     if (ik.leeft) {
       if (ik.herlaad && t >= ik.herlaad) { const m = ik.munitie[ik.hand], n = Math.min(wapen().magazijn - m[0], m[1]); m[0] += n; m[1] -= n; ik.herlaad = 0; tekenMunitie(); }
@@ -698,7 +823,7 @@ function lus() {
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
     if (ik.leeft) { tekenHand(dt); hand.updateMatrixWorld(true); probeerSchiet(); if (nu() - staatTijd > 1 / 31) stuurStaat(); }
-    if (aanraak) { ik.hulp = ik.leeft && mikHulp(); tekenDuim(); }
+    if (aanraak || pad) { ik.hulp = ik.leeft && mikHulp(); tekenDuim(); }
     tekenHud(dt);
   } else {
     draai += dt * 0.04; camera.position.set(Math.cos(draai) * 25, 9.5, Math.sin(draai) * 17); camera.lookAt(0, 1.5, 0);

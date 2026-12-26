@@ -32,6 +32,12 @@ Helm, schouders en rugzak houden altijd de teamkleur, zodat je ziet wie bij wie 
 Op een telefoon of tablet verschijnen er knoppen op het scherm. Houd je telefoon liggend: links lopen,
 rechts vegen om te kijken. Een `Menu`-knop rechtsboven opent de instellingen.
 
+## Met een controller
+Koppel je PS4- of PS5-controller via bluetooth met je telefoon of computer en druk in het spel op een knop.
+Linkerstick lopen, L3 rennen, rechterstick kijken, R2 schieten, L2 richten, kruis springen, rondje bukken,
+vierkant herladen, driehoek wapen wisselen, R1 of L1 granaat, pijl omhoog scorebord, Options menu.
+In de menu's kies je met de pijltjes en kruis. Met L1 en R1 blader je door de wapensoorten.
+
 ## Zelf aanpassen
 - `wapens.json`: alle wapens, werpwapens en skins (schade, tempo, magazijn, kleuren). Een makkelijke plek om te beginnen.
 - `spel.py`: de spelregels. Bovenaan staan getallen zoals `LEVEN` en `RESPAWN`.
