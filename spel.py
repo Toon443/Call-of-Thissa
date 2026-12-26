@@ -135,11 +135,11 @@ class Lobby:
         self.ronde = 0
         self.prop_team = 0
         self.verstop_tot = 0
-        self.gefloten = None         # (x, z, tijd) van de laatste fluit, voor de bots
+        self.gefloten = None         # (x, z, hoogte, tijd) van de laatste fluit, voor de bots
         self.besmet_om = 0
         self.doel = 40
         self.minuten = 8
-        self.bots = 3
+        self.bots = [2, 3]           # aantal bots in team blauw en team oranje
         self.niveau = "normaal"
         self.fase = "lobby"          # lobby -> aftellen -> bezig -> einde -> lobby
         self.fase_tot = 0
@@ -194,8 +194,24 @@ class Lobby:
             self.bots_bijwerken()
             self.stuur_lobby()
 
+    def bots_in(self, team):
+        """Hoeveel bots passen er echt in dit team? Per team is er plek voor PER_TEAM spelers."""
+        return max(0, min(self.bots[team], PER_TEAM - len(self.in_team(team, True))))
+
+    def kies_bots(self, team, erbij):
+        """De host drukt op + of - bij de bots."""
+        if self.modus in ("infected", "gungame"):          # geen teams: verdeel de bots zelf eerlijk
+            vol = [len(self.in_team(t)) for t in (0, 1)]
+            if erbij > 0:
+                team = 0 if vol[0] < vol[1] else 1
+            else:
+                team = max((0, 1), key=lambda t: (self.bots_in(t) > 0, vol[t]))
+        self.bots[team] = max(0, min(PER_TEAM, self.bots_in(team) + (1 if erbij > 0 else -1)))
+        self.bots_bijwerken()
+        self.stuur_lobby()
+
     def bots_bijwerken(self):
-        """Vul elk team met bots aan tot het ingestelde aantal."""
+        """Zorg dat elk team het gekozen aantal bots heeft. Een echte speler gaat altijd voor."""
         if self.infected_bezig():
             # Tijdens Infected komen er geen bots bij; er gaat er alleen een weg als het te vol is.
             robots = sorted((s for s in self.spelers.values() if s.is_bot), key=lambda s: -s.team)
@@ -203,8 +219,7 @@ class Lobby:
                 del self.spelers[robots.pop(0).id]
             return
         for team in (0, 1):
-            echte = len(self.in_team(team, True))
-            nodig = max(0, min(self.bots, PER_TEAM) - echte)
+            nodig = self.bots_in(team)
             robots = sorted(self.in_team(team, False), key=lambda b: not b.leeft)     # dode bots gaan als eerste weg
             for bot in robots[nodig:]:
                 del self.spelers[bot.id]
@@ -234,7 +249,7 @@ class Lobby:
         self.stuur({
             "t": "lobby", "code": self.code, "naam": self.naam, "prive": self.prive,
             "host": self.host, "fase": self.fase, "modus": self.modus, "doel": self.doel, "minuten": self.minuten,
-            "bots": self.bots, "niveau": self.niveau, "score": self.score, "kaart": self.wereld.id,
+            "niveau": self.niveau, "score": self.score, "kaart": self.wereld.id,
             "rondes": self.rondes, "ronde": self.ronde, "prop_team": self.prop_team,
             "spelers": [{"id": s.id, "naam": s.naam, "team": s.team, "uit": s.uitrusting,
                          "bot": s.is_bot, "k": s.kills, "d": s.deaths, "n": s.trede}
@@ -354,7 +369,7 @@ class Lobby:
         s.volgende_fluit = nu + FLUIT_PAUZE
         # Spelers horen alleen het geluid. Bots krijgen een plek in de buurt, niet precies de goede.
         x, z = s.x + random.uniform(-3, 3), s.z + random.uniform(-3, 3)
-        self.gefloten = (x, z, nu)
+        self.gefloten = (x, z, s.y, nu)
         self.stuur({"t": "fluit", "p": [round(s.x, 1), round(s.y + 0.5, 1), round(s.z, 1)]})
 
     # ---------- Gun Game ----------
@@ -445,9 +460,9 @@ class Lobby:
     def losse_plek(self, vijanden):
         """Gun Game: een plek ergens op de map, ver van iedereen en liefst uit het zicht."""
         def punten(plek):
-            x, z = plek
-            som = min([math.hypot(v.x - x, v.z - z) for v in vijanden] + [30])
-            if any(self.wereld.vrij_zicht((x, 1.6, z), v.oog()) for v in vijanden):
+            x, z, y = plek
+            som = min([math.dist((v.x, v.y, v.z), (x, y, z)) for v in vijanden] + [30])
+            if any(self.wereld.vrij_zicht((x, y + 1.6, z), v.oog()) for v in vijanden):
                 som -= 12
             return som
         return max(random.sample(self.wereld.vrije_plekken, 25), key=punten)
@@ -469,15 +484,15 @@ class Lobby:
                     punten -= 30
                 punten += random.random() * 3
                 if punten > beste_punten:
-                    beste, beste_punten = (x, z), punten
+                    beste, beste_punten = (x, z, 0.0), punten
         if self.modus == "gungame":
             beste = self.losse_plek(vijanden)
         s.reset()
-        s.x, s.z = beste
+        s.x, s.z, s.y = beste
         s.yaw = -math.pi / 2 if s.x < 0 else math.pi / 2      # kijk naar het midden
         if self.modus == "gungame":                           # kijk de kant op waar je het verst kunt kijken
             s.yaw = max((i * math.pi / 4 for i in range(8)), key=lambda y: self.wereld.straal_wereld(
-                (s.x, 1.6, s.z), (-math.sin(y), 0, -math.cos(y)), 40))
+                (s.x, s.y + 1.6, s.z), (-math.sin(y), 0, -math.cos(y)), 40))
         s.leeft = True
         s.leven_nr += 1
         s.schild_tot = nu + SPAWN_SCHILD

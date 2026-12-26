@@ -20,23 +20,37 @@ def loop(bot, potje, vx, vz, dt, nu):
     """Zet een stap, tenzij er iets in de weg staat."""
     brein = bot.brein
     stap = STAP + 0.01                     # tot deze hoogte stapt een bot gewoon op iets
-    if vx and not potje.wereld.in_blok(bot.x + vx * dt, bot.y + stap, bot.z, 0.36, 1.2):
+    w = potje.wereld
+    if (vx or vz) and nu < brein.get("los", (0, 0, 0))[2]:
+        vx, vz, _ = brein["los"]
+
+    def past(x, z):
+        """Is er plek, ook voor je hoofd als je daar een traptree omhoog gaat?"""
+        return (not w.in_blok(x, bot.y + stap, z, 0.36, 1.2)
+                and not w.in_blok(x, max(bot.y, w.bodem(x, z, bot.y)) + stap, z, 0.36, 1.2))
+    if vx and past(bot.x + vx * dt, bot.z):
         bot.x += vx * dt
-    if vz and not potje.wereld.in_blok(bot.x, bot.y + stap, bot.z + vz * dt, 0.36, 1.2):
+    if vz and past(bot.x, bot.z + vz * dt):
         bot.z += vz * dt
-    vloer = potje.wereld.bodem(bot.x, bot.z, bot.y)
+    vloer = w.bodem(bot.x, bot.z, bot.y)
     bot.y = max(vloer, bot.y - 7 * dt)            # trap op, of naar beneden vallen
     if (vx or vz) and nu > brein.get("vast", 0):
         # Al een tijdje nauwelijks vooruit gekomen? Zoek een nieuwe route.
         ox, oz = brein.get("plek", (99, 99))
         if math.hypot(bot.x - ox, bot.z - oz) < 0.5:
             brein["route"] = []
+            hoek = random.uniform(0, 2 * math.pi)            # even een andere kant op, dan kom je los
+            brein["los"] = (math.cos(hoek) * 3, math.sin(hoek) * 3, nu + 0.4)
         brein["plek"], brein["vast"] = (bot.x, bot.z), nu + 1
+    route = brein.get("route")
+    if route and route[0][2] - bot.y > 1.2:    # van de verdieping gevallen: de oude route klopt niet meer
+        brein["route"] = []
 
 
 def willekeurige_plek(potje):
-    x, z = potje.wereld.half_x - 4, potje.wereld.half_z - 3
-    return (random.uniform(-x, x), random.uniform(-z, z))
+    """Zomaar een plek op de map. Is er een verdieping, dan vaak daar: anders lopen bots bijna alleen beneden."""
+    w = potje.wereld
+    return random.choice(w.boven if w.boven and random.random() < 0.6 else w.knopen)
 
 
 # ---------- Prophunt ----------
@@ -54,11 +68,11 @@ def valt_op(bot, v, nu):
 
 def zoekplek(potje, props, nu):
     """Waar gaat een hunter-bot kijken? Bij een fluitje, bij een paar props of zomaar ergens."""
-    if potje.gefloten and nu - potje.gefloten[2] < 10 and random.random() < 0.8:
-        return potje.gefloten[:2]
+    if potje.gefloten and nu - potje.gefloten[3] < 10 and random.random() < 0.8:
+        return potje.gefloten[:3]
     if props and random.random() < 0.12:
         v = random.choice(props)
-        return (v.x + random.uniform(-7, 7), v.z + random.uniform(-7, 7))
+        return (v.x + random.uniform(-7, 7), v.z + random.uniform(-7, 7), v.y)
     return random.choice(potje.wereld.prop_plekken)
 
 
@@ -83,9 +97,9 @@ def denk_prop(bot, potje, dt, nu):
     if not route and potje.route_vrij and nu >= brein.get("route_na", 0):
         potje.route_vrij = False
         brein["route_na"] = nu + 1
-        x, z = random.choice(potje.wereld.prop_plekken)
+        x, z, y = random.choice(potje.wereld.prop_plekken)
         route = brein["route"] = potje.wereld.zoek_route(
-            (bot.x, bot.z), (x + random.uniform(-1.5, 1.5), z + random.uniform(-1.5, 1.5)))
+            (bot.x, bot.z, bot.y), (x + random.uniform(-1.5, 1.5), z + random.uniform(-1.5, 1.5), y))
     vx = vz = 0.0
     if route:
         dx, dz = route[0][0] - bot.x, route[0][1] - bot.z
@@ -145,7 +159,7 @@ def denk(bot, potje, dt, nu):
     snelheid = 4.4 * wapen["snelheid"]
     vx = vz = 0.0
     mes = "bereik" in wapen                       # besmetten, en het laatste wapen in Gun Game
-    ver = math.hypot(doel.x - bot.x, doel.z - bot.z) if doel else 0
+    ver = math.dist((doel.x, doel.y, doel.z), (bot.x, bot.y, bot.z)) if doel else 0
     if doel and not (mes and ver > 1.8):
         dx, dz, afstand = doel.x - bot.x, doel.z - bot.z, ver or 1
         if nu >= brein.get("zij_tot", 0):
@@ -166,17 +180,17 @@ def denk(bot, potje, dt, nu):
             potje.route_vrij = False        # maximaal 1 route per stap (rekenwerk)
             brein["route_na"] = nu + (0.5 if doel else 1)
             vijanden = potje.vijanden(bot)
-            zoeklust = 0.2 if potje.modus == "infected" and not mes else 0.75
+            zoeklust = 0.2 if potje.modus == "infected" and not mes else 0.5 if potje.wereld.boven and not mes else 0.75
             if doel:
-                naar = (doel.x, doel.z)
+                naar = (doel.x, doel.z, doel.y)
             elif potje.modus == "prophunt":
                 naar = zoekplek(potje, vijanden, nu)
             elif vijanden and random.random() < zoeklust:
                 v = random.choice(vijanden)
-                naar = (v.x, v.z)
+                naar = (v.x, v.z, v.y)
             else:
                 naar = willekeurige_plek(potje)
-            route = brein["route"] = potje.wereld.zoek_route((bot.x, bot.z), naar)
+            route = brein["route"] = potje.wereld.zoek_route((bot.x, bot.z, bot.y), naar)
         if route:
             dx, dz = route[0][0] - bot.x, route[0][1] - bot.z
             afstand = math.hypot(dx, dz)

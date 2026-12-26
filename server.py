@@ -111,7 +111,6 @@ def verwerk(s, m):
     elif soort == "opties" and s.id == lobby.host and lobby.fase == "lobby":
         lobby.doel = max(5, min(100, int(m.get("doel", lobby.doel))))
         lobby.minuten = max(1, min(20, int(m.get("minuten", lobby.minuten))))
-        lobby.bots = max(0, min(spel.PER_TEAM, int(m.get("bots", lobby.bots))))
         if m.get("modus") in spel.MODI and m["modus"] != lobby.modus:
             lobby.modus = m["modus"]
             lobby.minuten = spel.STANDAARD_MINUTEN[lobby.modus]
@@ -124,6 +123,9 @@ def verwerk(s, m):
         lobby.bots_bijwerken()
         lobby.stuur_lobby()
         lijst_rondsturen()
+    elif soort == "bots" and s.id == lobby.host and lobby.fase == "lobby":
+        if m.get("team") in (0, 1) and m.get("erbij") in (1, -1):
+            lobby.kies_bots(m["team"], m["erbij"])
     elif soort == "start" and s.id == lobby.host:
         fout = lobby.start()
         if fout:

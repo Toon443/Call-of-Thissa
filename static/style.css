@@ -242,3 +242,16 @@ dialog{padding:14px}
 .prop #duim :is(#k_drone,#k_werper),.drone #duim :is(#k_vuur2,#k_richt,#k_herlaad,#k_wissel,#k_werp,#k_drone,#k_werper){display:none}
 .aanraak #streaks{left:calc(130px + env(safe-area-inset-left));top:10px;width:auto;gap:2px;font-size:11px}.aanraak #streaks div{gap:4px;padding:1px 6px}.aanraak #streaks b{min-width:20px}
 .aanraak #dronetekst{font-size:20px;bottom:18%}
+
+/* ---------- bots per team en sniper-zoom ---------- */
+.bots{display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:700}
+.bots span{margin-right:auto}
+.bots b{min-width:28px;text-align:center;font-size:22px}
+.bots button{width:44px;min-height:40px;padding:0;font-size:24px;line-height:1}
+.bots button:disabled{opacity:.35}
+#zoom{position:absolute;left:50%;top:calc(50% + 24vh);transform:translateX(-50%);display:flex;gap:6px;align-items:center;font-size:15px;white-space:nowrap}
+#zoom b{padding:2px 10px;border-radius:4px;background:#050c0e99;opacity:.6}
+#zoom b.aan{background:var(--oranje);opacity:1}
+#k_zoom{--r:96px;--b:168px}#duim #k_zoom{background:#f0641eb8;font-size:18px}
+.prop #k_zoom,.drone #k_zoom{display:none}
+#zoomknop:not(:empty){padding:2px 8px;border-radius:4px;background:#050c0e99}

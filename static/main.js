@@ -167,7 +167,7 @@ const ontvang = {
   },
   start() { startPotje(); },
   spawn(m) {
-    Object.assign(ik, { x: m.x, y: m.y, z: m.z, yaw: m.yaw, pitch: 0, vx: 0, vy: 0, vz: 0, leeft: true, hp: 100, levenNr: m.leven, hand: 0, herlaad: 0, wapens: m.wapens, granaten: m.granaten, werp: m.werp, blindTot: 0, wissel: nu(), bukt: false, stapY: 0, volgende: 0, terug: 0, hitte: 0 });
+    Object.assign(ik, { x: m.x, y: m.y, z: m.z, yaw: m.yaw, pitch: 0, vx: 0, vy: 0, vz: 0, leeft: true, hp: 100, levenNr: m.leven, hand: 0, herlaad: 0, wapens: m.wapens, granaten: m.granaten, werp: m.werp, blindTot: 0, wissel: nu(), bukt: false, stapY: 0, volgende: 0, terug: 0, hitte: 0, zoom: 1, zoomNu: 1 });
     ik.munitie = m.wapens.map((w) => [config.wapens[w].magazijn, config.wapens[w].reserve]);
     stopDrone(); ik.reeks = 0; ik.droneKlaar = false; tekenStreaks();
     zetProp(m.prop, m.wissels); ik.vastgezet = false; ik.fluitTot = 0;
@@ -313,8 +313,9 @@ $("joinform").onsubmit = (e) => { e.preventDefault(); if ($("code").value.trim()
 $("start").onclick = () => { geluid.start(); stuur({ t: "start" }); };
 $("anderteam").onclick = () => stuur({ t: "team" });
 for (const b of document.querySelectorAll(".verlaat")) b.onclick = () => stuur({ t: "weg" });
-const OPTIES = ["modus", "kaart", "rondes", "doel", "minuten", "bots", "niveau"];
+const OPTIES = ["modus", "kaart", "rondes", "doel", "minuten", "niveau"];
 for (const k of OPTIES) $("o_" + k).onchange = () => { const v = $("o_" + k).value; stuur({ t: "opties", [k]: isNaN(v) ? v : +v }); };
+for (const b of document.querySelectorAll(".bots button")) b.onclick = () => stuur({ t: "bots", team: +b.dataset.team, erbij: +b.dataset.erbij });
 $("kopieer").onclick = async () => {
   try { await navigator.clipboard.writeText($("link").value); }
   catch { $("link").select(); document.execCommand("copy"); }
@@ -376,7 +377,11 @@ function tekenLobby() {
   for (const k of OPTIES) { $("o_" + k).value = l[k]; $("o_" + k).disabled = !host; }
   $("wiemag").textContent = host ? "jij bent de host, dus jij kiest" : "alleen de host kan dit aanpassen";
   $("l_doel").hidden = l.modus !== "tdm"; $("anderteam").hidden = eenLijst();
-  [...$("o_bots").options].forEach((o, i) => { if (i) o.textContent = eenLijst() ? `tot ${i * 2} spelers` : `tot ${i} per team`; }); $("l_rondes").hidden = !prophunt();
+  for (const t of [0, 1]) {         // bots per team; zonder teams telt links het totaal
+    const hier = l.spelers.filter((s) => eenLijst() || s.team === t), n = hier.filter((s) => s.bot).length, [min, plus] = document.querySelectorAll(`.bots button[data-team="${t}"]`);
+    $("bots" + t).textContent = n; min.hidden = plus.hidden = !host; min.disabled = !n; plus.disabled = hier.length >= (eenLijst() ? maxSpelers : maxSpelers / 2);
+  }
+  $("l_rondes").hidden = !prophunt();
   $("t_minuten").textContent = prophunt() ? "Zoektijd per ronde" : "Speeltijd"; $("kaartuitleg").textContent = `${kaarten[l.kaart].naam}: ${kaarten[l.kaart].tekst.toLowerCase()}.`;
   $("modusuitleg").textContent = prophunt() ? "Eén team verandert in voorwerpen uit de map en krijgt 45 seconden om zich te verstoppen. De hunters zoeken met een shotgun en een pistool. Vinden ze alle props, dan winnen ze de ronde. Daarna wisselen de teams. Team Blauw begint als props." : gungame() ? `Iedereen tegen iedereen, zonder teams. Je begint met de ${config.wapens[gunLijst()[0]].naam} en krijgt na elke kill het volgende wapen. Na ${gunLijst().length - 1} wapens krijg je een mes. Wie daarmee een kill maakt, wint. Is de tijd om, dan wint wie het verst is. Je eigen class telt hier niet, je skin wel.` : infected() ? "Iedereen begint als overlever. Na een paar seconden wordt één speler besmet. Word je uitgeschakeld, dan ben je ook besmet en heb je alleen een mes. Overleeft er iemand tot de tijd om is, dan winnen de overlevers." : `Het team dat als eerste ${l.doel} kills heeft, wint. Is de tijd om, dan wint het team met de meeste kills. Kills achter elkaar zonder dood te gaan geven een beloning: ${Object.values(config.streaks).map((s) => `${s.kills} kills: ${s.naam}`).join(", ")}.`;
   $("kop0").textContent = eenLijst() ? "Spelers" : "Team Blauw";
@@ -385,7 +390,7 @@ function tekenLobby() {
 
 // ==================== potje ====================
 let fase = "", vorigeTel = -1, snaps = [], poppen = {}, granaatBollen = {};
-const ik = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, leeft: false, wapens: ["vk7", "p9"], munitie: [[0, 0], [0, 0]], hand: 0, richt: 0, pijn: 0, schud: 0, terug: 0, hitte: 0, stapY: 0, loop: 0, volgende: 0, herlaad: 0, wissel: 0, granaten: 0, kantel: 0, zwaaiX: 0, zwaaiY: 0 };
+const ik = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, leeft: false, wapens: ["vk7", "p9"], munitie: [[0, 0], [0, 0]], hand: 0, richt: 0, pijn: 0, schud: 0, terug: 0, hitte: 0, stapY: 0, loop: 0, volgende: 0, herlaad: 0, wissel: 0, granaten: 0, kantel: 0, zwaaiX: 0, zwaaiY: 0, zoom: 1, zoomNu: 1 };
 const toetsen = { muis: false, richt: false };
 
 function startPotje() {
@@ -425,7 +430,7 @@ addEventListener("mousemove", (e) => {
 addEventListener("mousedown", (e) => { if (aanraak || pad || !vast()) return; if (e.button === 0) { toetsen.muis = true; toetsen.klik = nu(); } if (e.button === 2) { if (ik.prop) zetVast(); else toetsen.richt = true; } });
 addEventListener("mouseup", (e) => { if (aanraak) return; if (e.button === 0) toetsen.muis = false; if (e.button === 2) toetsen.richt = false; });
 addEventListener("contextmenu", (e) => { if (inPotje) e.preventDefault(); });
-addEventListener("wheel", (e) => { if (!vast()) return; if (ik.prop) schuifKeuze(e.deltaY > 0 ? 1 : -1); else volgendWapen(e.deltaY > 0 ? 1 : -1); }, { passive: true });
+addEventListener("wheel", (e) => { if (!vast()) return; if (ik.prop) schuifKeuze(e.deltaY > 0 ? 1 : -1); else if (vizierAan()) zetZoom(e.deltaY < 0 ? 2 : 1); else volgendWapen(e.deltaY > 0 ? 1 : -1); }, { passive: true });
 addEventListener("keydown", (e) => {
   if (!inPotje) return;
   if (e.code === "Tab") { e.preventDefault(); toonStand(); }
@@ -441,6 +446,7 @@ addEventListener("keydown", (e) => {
     return;
   }
   if (e.code === "KeyR") herlaad();
+  if (e.code === "KeyE") wisselZoom();
   if (e.code === "Digit1") wissel(0);
   if (e.code === "Digit2") wissel(1);
   if (e.code === "Digit3") wissel(ik.wapens.indexOf("mes"));
@@ -545,6 +551,7 @@ for (const id of ["k_vuur", "k_vuur2"]) vinger(id, () => { toetsen.muis = true; 
 vinger("k_richt", () => { toetsen.richt = !toetsen.richt; }, veeg);
 vinger("k_spring", () => { toetsen.Space = true; }, veeg, () => setTimeout(() => { toetsen.Space = false; }, 60));     // ook een heel kort tikje telt
 vinger("k_buk", () => { if (ik.drone) toetsen.KeyC = true; else ik.bukt = !ik.bukt; }, veeg, () => { toetsen.KeyC = false; });
+vinger("k_zoom", () => wisselZoom(), veeg);
 vinger("k_herlaad", () => herlaad());
 vinger("k_wissel", () => volgendWapen());
 vinger("k_drone", () => vraagDrone());
@@ -570,7 +577,7 @@ function tekenDuim() {
   $("k_drone").hidden = !ik.droneKlaar; $("k_werper").hidden = !ik.wapens.includes("werper") || wapen().groep === "streak";
   $("k_vast").classList.toggle("aan", !!ik.vastgezet); $("k_vast").textContent = ik.vastgezet ? "Los" : "Zet vast"; $("k_verander").textContent = `Verander ${ik.wissels || 0}`;
   $("k_richt").classList.toggle("aan", toetsen.richt); $("k_buk").classList.toggle("aan", !!ik.bukt);
-  $("k_richt").hidden = !!wapen().bereik; $("k_herlaad").hidden = !!wapen().bereik; $("k_wissel").hidden = ik.wapens.length < 2 || ik.wapens[0] === ik.wapens[1];
+  $("k_zoom").hidden = !vizierAan(); $("k_richt").hidden = !!wapen().bereik; $("k_herlaad").hidden = !!wapen().bereik; $("k_wissel").hidden = vizierAan() || ik.wapens.length < 2 || ik.wapens[0] === ik.wapens[1];
   $("k_werp").hidden = ik.granaten <= 0; $("k_werp").textContent = `${ik.werp === "flash" ? "Flash" : "Granaat"} ${ik.granaten}`;
 }
 
@@ -624,7 +631,7 @@ function padSpel(g, nuIn, druk, dt) {
   if (wapens && druk.rechts) pakWerper();
   toetsen.richt = wapens && nuIn.l2; toetsen.muis = wapens && nuIn.r2;
   if (druk.r2) toetsen.klik = nu();
-  if (druk.l3) { stick.ren = true; ik.bukt = false; }
+  if (druk.l3) { if (vizierAan()) wisselZoom(); else { stick.ren = true; ik.bukt = false; } }
   if (stick.z > -0.5 || toetsen.richt || toetsen.muis || ik.bukt) stick.ren = false;      // één keer L3, daarna ren je tot je stopt
   if (druk.kruis) toetsen.Space = true; else if (!nuIn.kruis) toetsen.Space = false;
   if (wapens && druk.rondje) ik.bukt = !ik.bukt;
@@ -715,6 +722,14 @@ function herlaad() {
   const m = ik.munitie[ik.hand], w = wapen();
   if (!ik.leeft || ik.prop || ik.drone || ik.herlaad || m[0] >= w.magazijn || m[1] <= 0) return;
   ik.herlaad = nu() + w.herladen; stuur({ t: "r" }); geluid.herlaad(w.herladen);
+}
+// ---------- sniper: in het vizier wisselen tussen 1x en 2x ----------
+const vizierAan = () => ik.leeft && !ik.prop && !ik.drone && toetsen.richt && !ik.herlaad && wapen().groep === "sniper";
+function zetZoom(z) { if (!vizierAan() || z === ik.zoom) return; ik.zoom = z; geluid.klik(); tekenZoom(); }
+const wisselZoom = () => zetZoom(ik.zoom === 2 ? 1 : 2);
+function tekenZoom() {
+  $("zoom1").classList.toggle("aan", ik.zoom !== 2); $("zoom2").classList.toggle("aan", ik.zoom === 2);
+  $("zoomknop").textContent = pad ? "L3" : aanraak ? "" : "Muiswiel of E"; $("k_zoom").textContent = ik.zoom === 2 ? "1x" : "2x";
 }
 const kijk = (y, p) => [-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p)];
 
@@ -891,8 +906,8 @@ function ontploffing(p) {
   for (let i = 0; i < 26; i++) deeltje(p, i % 2 ? vuurMat : stofMat, 13, 0.6);
 }
 function waar(p) {
-  const dx = p[0] - camera.position.x, dz = p[2] - camera.position.z, a = Math.hypot(dx, dz);
-  return [a, a < 1 ? 0 : (dx * Math.cos(ik.yaw) - dz * Math.sin(ik.yaw)) / a * 0.8];
+  const dx = p[0] - camera.position.x, dy = p[1] - camera.position.y, dz = p[2] - camera.position.z, a = Math.hypot(dx, dz);
+  return [Math.hypot(a, Math.max(0, Math.abs(dy) - 1.7) * 2), a < 1 ? 0 : (dx * Math.cos(ik.yaw) - dz * Math.sin(ik.yaw)) / a * 0.8];
 }
 
 // ---------- eigen wapen in beeld ----------
@@ -982,7 +997,7 @@ function tekenAnderen(dt) {
       const f = q[6], loopt = f & 1, laag = f & 2;
       const vooruit = (-Math.sin(yaw) * vx - Math.cos(yaw) * vz) < -0.01 ? -1 : 1, oud = Math.floor(d.fase / Math.PI);
       d.fase += dt * (loopt ? (f & 16 ? 11.5 : laag ? 5.5 : 8.5) : 0) * vooruit;
-      if (loopt && !laag && Math.floor(d.fase / Math.PI) !== oud) { const [a, pan] = waar([x, 0, z]); if (a < 16) geluid.stap(0.13 * (1 - a / 16), pan); }
+      if (loopt && !laag && Math.floor(d.fase / Math.PI) !== oud) { const [a, pan] = waar([x, g.position.y, z]); if (a < 16) geluid.stap(0.13 * (1 - a / 16), pan); }
       const s = loopt ? Math.sin(d.fase) * 0.65 : 0; d.uit = (d.uit || 0) + (s - (d.uit || 0)) * Math.min(1, dt * 18);
       const buk = (d.buk = (d.buk || 0) + ((laag ? 1 : 0) - (d.buk || 0)) * Math.min(1, dt * 12));
       d.benen[0].rotation.x = d.uit + buk * 0.95; d.benen[1].rotation.x = -d.uit - buk * 0.8; d.boven.position.y = 0.86 - buk * 0.42; d.benen.forEach((b, i) => { b.position.y = 0.86 - buk * 0.42; b.scale.y = 1 - buk * 0.36; });
@@ -1033,25 +1048,31 @@ function tekenBord() {
     return tab;
   }));
 }
-const kaartDoek = document.createElement("canvas"), KS = 7;
+const kaartDoeken = [0, 1].map(() => document.createElement("canvas")), KS = 7;      // beneden en boven
+const verdieping = () => kaarten[kaartId]?.verdieping || 0, isBoven = (y) => verdieping() > 0 && y > verdieping() - 1;
 function tekenKaart() {
-  const [hx, hz] = kaarten[kaartId].half; kaartDoek.width = 2 * hx * KS; kaartDoek.height = 2 * hz * KS; const g = kaartDoek.getContext("2d"); g.fillStyle = "#cfd8d2"; g.fillRect(0, 0, 2 * hx * KS, 2 * hz * KS);
-  const plat = new Set(["dak", "rand", "dakpan", "schuurdak", "plafond", "luifel", "steiger"]), muren = new Set(["muur", "huis", "schuur", "snelbouw", "betonmuur"]);
-  for (const [x, y, z, b, , d, s] of blokken) if (!plat.has(s) && y < 2) { g.fillStyle = muren.has(s) ? "#0b3b45" : "#5d7d80"; g.fillRect((x - b / 2 + hx) * KS, (z - d / 2 + hz) * KS, b * KS, d * KS); }
+  const [hx, hz] = kaarten[kaartId].half, V = verdieping();
+  const plat = new Set(["dak", "rand", "dakpan", "schuurdak", "plafond", "luifel", "steiger", "vleugel", "systeemplafond"]), muren = new Set(["muur", "huis", "schuur", "snelbouw", "betonmuur", "behang", "gevel", "wit", "kasteelmuur", "slurf"]);
+  kaartDoeken.forEach((doek, boven) => {
+    doek.width = 2 * hx * KS; doek.height = 2 * hz * KS; const g = doek.getContext("2d"), vak = (kleur, x, z, b, d) => { g.fillStyle = kleur; g.fillRect((x - b / 2 + hx) * KS, (z - d / 2 + hz) * KS, b * KS, d * KS); };
+    vak(boven ? "#8fa3a2" : "#cfd8d2", 0, 0, 2 * hx, 2 * hz);
+    if (boven) for (const [x, y, z, b, h, d] of blokken) if (Math.abs(y + h - V) < 0.01) vak("#cfd8d2", x, z, b, d);       // de vloer boven
+    for (const [x, y, z, b, , d, s] of blokken) if (!plat.has(s) && (boven ? y > V - 0.1 && y < V + 2 : y < 2)) vak(muren.has(s) ? "#0b3b45" : "#5d7d80", x, z, b, d);
+  });
 }
 function tekenRadar() {
-  const c = $("kaart"), g = c.getContext("2d"), m = 95, t = nu(), uav = uavAan(), mx = ik.drone?.x ?? ik.x, mz = ik.drone?.z ?? ik.z;
+  const boven = isBoven(ik.drone?.y ?? ik.y), kaartDoek = kaartDoeken[boven ? 1 : 0], c = $("kaart"), g = c.getContext("2d"), m = 95, t = nu(), uav = uavAan(), mx = ik.drone?.x ?? ik.x, mz = ik.drone?.z ?? ik.z;
   if (uav !== ik.uavWas) { ik.uavWas = uav; c.classList.toggle("uav", uav); tekenStreaks(); }
   let verst = 1; if (uav) for (const id in poppen) { const P = poppen[id]; if (P.groep.visible && !P.val) verst = Math.max(verst, Math.hypot(P.x - mx, P.z - mz)); }
   ik.radarZoom = (ik.radarZoom ?? 1) + ((uav ? klem(82 / (verst * KS), 0.15, 1) : 1) - (ik.radarZoom ?? 1)) * 0.08; const S = KS * ik.radarZoom;      // met een UAV zoomt de kaart uit tot iedereen erop staat
   g.clearRect(0, 0, 190, 190); g.save(); g.translate(m, m); g.rotate(ik.yaw); g.drawImage(kaartDoek, -(mx + kaarten[kaartId].half[0]) * S, -(mz + kaarten[kaartId].half[1]) * S, kaartDoek.width * ik.radarZoom, kaartDoek.height * ik.radarZoom);
   for (const id in poppen) { const P = poppen[id]; if (!P.groep.visible || P.val) continue; if (!P.vriend && !uav && t - P.laatsteSchot > 1.6) continue;
-    let x = (P.x - mx) * S, z = (P.z - mz) * S; const a = Math.hypot(x, z); if (a > 86) { x *= 86 / a; z *= 86 / a; } g.fillStyle = "#" + TEAMKLEUR[teamKleur(kleurTeam({ id, team: P.team }))].toString(16).padStart(6, "0"); g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.arc(x, z, 6, 0, 7); g.fill(); g.stroke(); }
+    let x = (P.x - mx) * S, z = (P.z - mz) * S; const a = Math.hypot(x, z); if (a > 86) { x *= 86 / a; z *= 86 / a; } g.fillStyle = "#" + TEAMKLEUR[teamKleur(kleurTeam({ id, team: P.team }))].toString(16).padStart(6, "0"); g.strokeStyle = "#fff"; g.lineWidth = 2; const anders = isBoven(P.groep.position.y) !== boven; g.globalAlpha = anders ? 0.55 : 1; g.beginPath(); g.arc(x, z, anders ? 4 : 6, 0, 7); g.fill(); g.stroke(); g.globalAlpha = 1; }       // klein en licht = andere verdieping
   g.restore(); g.fillStyle = "#fff"; g.strokeStyle = "#07282f"; g.lineWidth = 2; g.beginPath(); g.moveTo(m, m - 10); g.lineTo(m + 7, m + 7); g.lineTo(m, m + 3); g.lineTo(m - 7, m + 7); g.closePath(); g.fill(); g.stroke();
 }
 function tekenHud(dt) {
   const kr = $("kruis"), snip = wapen().groep === "sniper", kijker = snip && ik.richt > 0.85 && ik.leeft && !ik.drone;
-  $("kijker").style.display = kijker ? "block" : "none"; kr.style.opacity = !ik.leeft || ik.richt > 0.4 || ik.rent ? 0 : 1;
+  if (kijker && $("kijker").style.display !== "block") tekenZoom(); $("kijker").style.display = kijker ? "block" : "none"; kr.style.opacity = !ik.leeft || ik.richt > 0.4 || ik.rent ? 0 : 1;
   const g = 3 + (wapen().bereik ? 0.012 : spreiding()) / Math.tan(camera.fov * Math.PI / 360) * innerHeight / 2, i = kr.children; i[0].style.left = g + "px"; i[1].style.left = -g - 9 + "px"; i[2].style.top = g + "px"; i[3].style.top = -g - 9 + "px";
   $("hpgetal").textContent = ik.leeft ? Math.max(0, ik.hp) : 0; $("hpbalk").style.width = (ik.leeft ? ik.hp : 0) + "%"; $("hpbalk").style.background = ik.hp < 35 ? "#ff5a3c" : "#fff";
   ik.pijn *= Math.exp(-3 * dt); $("pijn").style.opacity = kijktMee() ? 0 : ik.leeft ? klem((1 - ik.hp / 100) * 0.75 + ik.pijn * 0.3, 0, 1) : 0.6;
@@ -1091,7 +1112,8 @@ function lus() {
       const [id, P] = meekijkPop() ?? []; if (P) { volgCamera(P.x, P.groep.position.y, P.z, P.isProp ? P.hoog : 1.7); ik.x = P.x; ik.z = P.z; }
       $("wapennaam").textContent = P ? `Je kijkt mee met ${speler(id)?.naam}` : "Je kijkt mee"; for (const k of ["mag", "reserve", "granaten"]) $(k).textContent = "";
     }
-    const fov = 2 * Math.atan(Math.tan(basisFov() * Math.PI / 360) / (1 + (wapen().zoom - 1) * ik.richt)) * 180 / Math.PI + (ik.renArm || 0) * 4;
+    ik.zoomNu += ((ik.zoom === 2 && wapen().groep === "sniper" ? 2 : 1) - ik.zoomNu) * (1 - Math.exp(-16 * dt)); if (Math.abs(ik.zoomNu - Math.round(ik.zoomNu)) < 0.002) ik.zoomNu = Math.round(ik.zoomNu);
+    const fov = 2 * Math.atan(Math.tan(basisFov() * Math.PI / 360) / (1 + (wapen().zoom * ik.zoomNu - 1) * ik.richt)) * 180 / Math.PI + (ik.renArm || 0) * 4;
     if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
     if (ik.leeft) { if (!ik.prop && !ik.drone) { tekenHand(dt); hand.updateMatrixWorld(true); probeerSchiet(); } if (nu() - staatTijd > 1 / 31) stuurStaat(); }

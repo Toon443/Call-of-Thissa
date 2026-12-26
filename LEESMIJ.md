@@ -1,6 +1,6 @@
 # Call of Schiet
 
-Shooter in de browser voor maximaal 8 spelers, met Team Deathmatch, Gun Game, Infected en Prophunt op vijf maps.
+Shooter in de browser voor maximaal 8 spelers, met Team Deathmatch, Gun Game, Infected en Prophunt op acht maps.
 
 ## Spelen
 1. Pak de zip uit.
@@ -16,7 +16,8 @@ Werkt dubbelklikken niet? Typ dan in een terminal in deze map:
     python server.py --online
 
 ## Spelmodi
-De host kiest in de lobby de spelmodus, de map, de speeltijd, het aantal kills om te winnen en de bots.
+De host kiest in de lobby de spelmodus, de map, de speeltijd en het aantal kills om te winnen.
+Met + en - onder elk team kiest de host hoeveel bots daar meedoen, van 0 tot 4. Een echte speler gaat altijd voor.
 - **Team Deathmatch**: het eerste team met genoeg kills wint. Met kills achter elkaar, zonder dood te gaan, verdien je:
   3 kills een UAV (20 seconden iedereen op de minimap), 4 kills een drone die je bestuurt en laat ontploffen,
   5 kills een granaatwerper met 6 granaten. Ga je dood, dan begin je weer bij nul.
@@ -29,11 +30,13 @@ De host kiest in de lobby de spelmodus, de map, de speeltijd, het aantal kills o
   teams van rol. Een prop mag 3 keer veranderen, heeft 2 flashbangs, kan zich vastzetten en kan fluiten om te lokken.
 
 ## Maps
-Haven, Bouwplaats, Boerderij, Supermarkt en Dorp (drie keer zo groot). Elke map heeft 10 eigen props.
+Haven, Bouwplaats, Boerderij, Supermarkt en Dorp (drie keer zo groot). Drie maps hebben twee verdiepingen met trappen:
+Flatgebouw, Vliegveld (groot) en Kasteel (groot). Je minimap laat de verdieping zien waar je bent. Een kleine, lichte stip
+is iemand op de andere verdieping. Elke map heeft 10 eigen props.
 
 ## Besturing
 WASD lopen, muis kijken en schieten, rechtermuis richten, Shift rennen, spatie springen, C bukken,
-R herladen, 1/2 wapen wisselen, G granaat of flashbang, Tab scorebord, Esc menu.
+R herladen, 1/2 wapen wisselen, muiswiel of E tijdens het richten met een sniper: 1x of 2x zoom, G granaat of flashbang, Tab scorebord, Esc menu.
 
 4 drone starten en 5 granaatwerper pakken, als je ze verdiend hebt. Zijn al je kogels op, dan krijg je een mes.
 
@@ -51,7 +54,7 @@ Koppel je PS4- of PS5-controller via bluetooth met je telefoon of computer en dr
 Linkerstick lopen, L3 rennen, rechterstick kijken, R2 schieten, L2 richten, kruis springen, rondje bukken,
 vierkant herladen, driehoek wapen wisselen, R1 of L1 granaat, pijl omhoog scorebord, Options menu.
 In de menu's kies je met de pijltjes en kruis. Met L1 en R1 blader je door de wapensoorten.
-Pijl links start je drone, pijl rechts pakt je granaatwerper.
+L3 tijdens het richten met een sniper: 1x of 2x zoom. Pijl links start je drone, pijl rechts pakt je granaatwerper.
 Als prop: pijl links en rechts prop kiezen, driehoek veranderen, L2 vastzetten, R2 fluiten, R1 flashbang.
 
 ## Zelf aanpassen

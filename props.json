@@ -58,5 +58,41 @@
     "terrastafel": {"naam": "Terrastafel", "maat": [1.0, 0.8, 1.0]},
     "hondenhok": {"naam": "Hondenhok", "maat": [0.9, 0.95, 1.1]},
     "verkeersbord": {"naam": "Verkeersbord", "maat": [0.65, 2.2, 0.3]}
+  },
+  "flat": {
+    "wasmachine": {"naam": "Wasmachine", "maat": [0.65, 0.9, 0.65]},
+    "tv": {"naam": "Televisie", "maat": [1.3, 1.2, 0.45]},
+    "eetstoel": {"naam": "Eetstoel", "maat": [0.5, 0.95, 0.5]},
+    "schemerlamp": {"naam": "Schemerlamp", "maat": [0.5, 1.7, 0.5]},
+    "kamerplant": {"naam": "Kamerplant", "maat": [0.7, 1.4, 0.7]},
+    "kinderwagen": {"naam": "Kinderwagen", "maat": [0.6, 1.05, 1.0]},
+    "wasmand": {"naam": "Wasmand", "maat": [0.54, 0.55, 0.54]},
+    "verhuisdoos": {"naam": "Verhuisdoos", "maat": [0.65, 0.5, 0.5]},
+    "vuilniszak": {"naam": "Vuilniszak", "maat": [0.6, 0.7, 0.6]},
+    "gitaar": {"naam": "Gitaar", "maat": [0.45, 1.15, 0.4]}
+  },
+  "vliegveld": {
+    "koffer": {"naam": "Koffer", "maat": [0.55, 0.8, 0.32]},
+    "bagagekar": {"naam": "Bagagekar", "maat": [0.75, 1.1, 1.2]},
+    "incheckzuil": {"naam": "Incheckzuil", "maat": [0.6, 1.55, 0.5]},
+    "wachtbank": {"naam": "Wachtbank", "maat": [2.1, 0.9, 0.7]},
+    "koffieautomaat": {"naam": "Koffieautomaat", "maat": [0.9, 1.9, 0.75]},
+    "infobord": {"naam": "Vertrekbord", "maat": [1.5, 2.1, 0.4]},
+    "afzetpaal": {"naam": "Afzetpaal", "maat": [0.36, 1.0, 0.36]},
+    "plantenbak": {"naam": "Plantenbak", "maat": [1.2, 1.2, 0.6]},
+    "brandblusser": {"naam": "Brandblusser", "maat": [0.36, 0.75, 0.36]},
+    "souvenirrek": {"naam": "Souvenirrek", "maat": [0.75, 1.7, 0.75]}
+  },
+  "kasteel": {
+    "wijnvat": {"naam": "Wijnvat", "maat": [0.85, 1.1, 0.85]},
+    "harnas": {"naam": "Harnas", "maat": [0.75, 1.9, 0.55]},
+    "schatkist": {"naam": "Schatkist", "maat": [1.0, 0.7, 0.65]},
+    "kanon": {"naam": "Kanon", "maat": [0.9, 1.0, 1.7]},
+    "vuurkorf": {"naam": "Vuurkorf", "maat": [0.7, 1.2, 0.7]},
+    "wapenrek": {"naam": "Wapenrek", "maat": [1.4, 1.6, 0.45]},
+    "kogels": {"naam": "Stapel kanonskogels", "maat": [0.8, 0.65, 0.8]},
+    "troon": {"naam": "Troon", "maat": [0.85, 1.7, 0.75]},
+    "vaandel": {"naam": "Vaandel", "maat": [0.8, 2.2, 0.4]},
+    "aambeeld": {"naam": "Aambeeld", "maat": [0.8, 0.95, 0.5]}
   }
 }
