@@ -114,7 +114,10 @@ def verwerk(s, m):
         if m.get("modus") in spel.MODI and m["modus"] != lobby.modus:
             lobby.modus = m["modus"]
             lobby.minuten = spel.STANDAARD_MINUTEN[lobby.modus]
-        if m.get("kaart") in wereld.WERELDEN:
+            if bool(lobby.wereld.zombies) != (lobby.modus == "zombies"):       # Zombies heeft eigen maps
+                lobby.wereld = wereld.WERELDEN["ziekenhuis" if lobby.modus == "zombies" else "haven"]
+        if (m.get("kaart") in wereld.WERELDEN
+                and bool(wereld.WERELDEN[m["kaart"]].zombies) == (lobby.modus == "zombies")):
             lobby.wereld = wereld.WERELDEN[m["kaart"]]
         if m.get("rondes") in (2, 4, 6):
             lobby.rondes = m["rondes"]
@@ -147,6 +150,10 @@ def verwerk(s, m):
         lobby.start_drone(s, nu)
     elif soort == "d":
         lobby.vlieg(s, m, nu)
+
+    # Alleen in Zombies: kopen, dichttimmeren en helpen
+    elif soort == "gebruik" and lobby.zombiepot:
+        lobby.zombiepot.gebruik(s, m.get("aan"), nu)
 
     # Alleen voor props in Prophunt
     elif soort == "prop":

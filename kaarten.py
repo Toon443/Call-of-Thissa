@@ -542,15 +542,15 @@ KAARTEN = {
 
 
 def alle_blokken(kaart):
-    """De linkerhelft, de gespiegelde kopie, het midden en de randmuren."""
-    blokken = []
-    for (x, y, z, b, h, d, soort, *draai) in kaart["helft"]:
+    """De linkerhelft, de gespiegelde kopie, het midden en de randmuren. Zombie-maps hebben gewoon één lijst."""
+    blokken = list(kaart.get("blokken", ()))
+    for (x, y, z, b, h, d, soort, *draai) in kaart.get("helft", ()):
         blokken.append((x, y, z, b, h, d, soort, *draai))
         if soort == "container_blauw":
             soort = "container_rood"
         blokken.append((-x, y, -z, b, h, d, soort, *[(k + 2) % 4 for k in draai]))
     hx, hz = kaart["half"]
     rand = kaart.get("rand", 5)
-    return [tuple(round(v, 3) if isinstance(v, float) else v for v in blok) for blok in blokken + kaart["midden"] + [
+    return [tuple(round(v, 3) if isinstance(v, float) else v for v in blok) for blok in blokken + kaart.get("midden", []) + [
         (0, 0, -hz - 0.25, 2 * hx + 1, rand, 0.5, "rand"), (0, 0, hz + 0.25, 2 * hx + 1, rand, 0.5, "rand"),
         (-hx - 0.25, 0, 0, 0.5, rand, 2 * hz, "rand"), (hx + 0.25, 0, 0, 0.5, rand, 2 * hz, "rand")]]

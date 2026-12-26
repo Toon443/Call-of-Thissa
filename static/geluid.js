@@ -79,3 +79,18 @@ export function fluitje(afstand, pan) {        // het fluitje van een prop: fuut
   const h = 0.55 / (1 + afstand * 0.06);
   piep(1500, 0.22, h, "sine", 2300, pan); piep(2300, 0.4, h, "sine", 1250, pan, 0.26);
 }
+
+// ---------- Zombies ----------
+export function grom(afstand, pan, boos) {      // een lage, schorre brom
+  const h = 0.32 / (1 + afstand * 0.14), hz = (boos ? 105 : 72) + Math.random() * 30, duur = boos ? 0.5 : 0.9;
+  piep(hz, duur, h, "sawtooth", hz * 0.6, pan); piep(hz * 1.06, duur, h * 0.7, "square", hz * 0.55, pan); knal(h * 0.7, pan, 620, duur * 0.8);
+}
+export const zombieDood = (afstand, pan) => { const h = 0.4 / (1 + afstand * 0.1); piep(130, 0.4, h, "sawtooth", 45, pan); knal(h, pan, 900, 0.18); };
+export const plank = (afstand, pan, stuk) => { const h = 0.6 / (1 + afstand * 0.1); knal(h, pan, stuk ? 1500 : 2600, stuk ? 0.22 : 0.08, stuk ? 110 : 320); };
+export const koop = () => { piep(880, 0.09, 0.2, "triangle"); piep(1320, 0.22, 0.2, "triangle", 1320, 0, 0.08); };
+export const mis = () => piep(200, 0.2, 0.2, "square", 150);
+export const kist = (afstand, pan) => { const h = 0.3 / (1 + afstand * 0.08); [392, 440, 523, 587, 659, 784, 880, 1047].forEach((hz, i) => piep(hz, 0.3, h, "triangle", hz, pan, i * 0.42)); };
+export const kabouter = (afstand, pan) => { const h = 0.4 / (1 + afstand * 0.05); [520, 470, 520, 470, 380].forEach((hz, i) => piep(hz, 0.13, h, "square", hz * 0.8, pan, i * 0.16)); };
+export const ronde = () => { [98, 117, 147, 98].forEach((hz, i) => { piep(hz, 1.1, 0.3, "sawtooth", hz * 0.98, 0, i * 0.55); piep(hz * 2, 1.1, 0.12, "triangle", hz * 2, 0, i * 0.55); }); };
+export const rondeKlaar = () => [294, 247, 196].forEach((hz, i) => piep(hz, 0.7, 0.25, "triangle", hz, 0, i * 0.3));
+export const bonus = () => [659, 880, 1175, 1568].forEach((hz, i) => piep(hz, 0.25, 0.22, "sine", hz * 1.02, 0, i * 0.07));

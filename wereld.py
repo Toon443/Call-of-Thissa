@@ -1,8 +1,10 @@
 """Rekenwerk voor een map: botsingen, kogels en routes. De maps zelf staan in kaarten.py."""
+import copy
 import heapq
 import math
 
 import kaarten
+import zombiekaarten
 
 STRAAL = 0.35                    # hoe dik een speler is
 STAP = 0.55                      # hoogte die je vanzelf op stapt
@@ -33,20 +35,20 @@ class Wereld:
         self.id = sleutel
         self.half_x, self.half_z = kaart["half"]
         self.blokken = kaarten.alle_blokken(kaart)
-        self.props = kaarten.PROPS[sleutel]
+        self.props = kaart.get("props") or kaarten.PROPS[sleutel]
         self.prop_lijst = list(self.props)
         # Zelfde blokken als (minx, miny, minz, maxx, maxy, maxz): makkelijker rekenen.
         self.dozen = [(x - b / 2, y, z - d / 2, x + b / 2, y + h, z + d / 2)
                       for (x, y, z, b, h, d, *_) in self.blokken]
-        self.spawns = [kaart["spawns"], [(-x, -z) for (x, z) in kaart["spawns"]]]
+        self.zombies = kaart if kaart.get("zombies") else None      # deuren, ramen en plekken van een zombie-map
+        self.spawns = [kaart["spawns"], kaart["spawns"] if self.zombies else [(-x, -z) for (x, z) in kaart["spawns"]]]
         # Plekken waar props staan: daar verstoppen de bots zich.
         self.prop_plekken = [(b[0], b[2], b[1]) for b in self.blokken
                              if b[6] in self.props and b[1] in (0, kaart.get("verdieping", 0))]
         self.hokken = {}
         for doos in self.dozen:
-            for i in range(math.floor((doos[0] - 0.8) / HOK), math.floor((doos[3] + 0.8) / HOK) + 1):
-                for j in range(math.floor((doos[2] - 0.8) / HOK), math.floor((doos[5] + 0.8) / HOK) + 1):
-                    self.hokken.setdefault((i, j), []).append(doos)
+            for hok in self._hokken_van(doos):
+                self.hokken.setdefault(hok, []).append(doos)
         # Rooster voor de routes van bots. Elk vak heeft één of meer vloeren (begane grond, verdieping).
         self.vak = kaart.get("vak", 0.5)
         self.verdieping = kaart.get("verdieping", 0)       # hoogte van de bovenste vloer, 0 = geen verdieping
@@ -55,6 +57,29 @@ class Wereld:
         self._maak_rooster()
         self.boven = [k for k in self.knopen if self.verdieping and k[2] == self.verdieping]
         self.vrije_plekken = self._vrije_plekken()
+
+    @staticmethod
+    def _hokken_van(doos):
+        return [(i, j) for i in range(math.floor((doos[0] - 0.8) / HOK), math.floor((doos[3] + 0.8) / HOK) + 1)
+                for j in range(math.floor((doos[2] - 0.8) / HOK), math.floor((doos[5] + 0.8) / HOK) + 1)]
+
+    # ---------- deuren die open en dicht kunnen (Zombies) ----------
+    def kopie(self):
+        """Een eigen versie van deze map voor één potje, zodat een open deur niet in elke lobby open is."""
+        nieuw = copy.copy(self)
+        nieuw.dozen = list(self.dozen)
+        nieuw.hokken = {hok: list(dozen) for hok, dozen in self.hokken.items()}
+        return nieuw
+
+    def zet_doos(self, doos):
+        self.dozen.append(doos)
+        for hok in self._hokken_van(doos):
+            self.hokken.setdefault(hok, []).append(doos)
+
+    def haal_doos(self, doos):
+        self.dozen.remove(doos)
+        for hok in self._hokken_van(doos):
+            self.hokken[hok].remove(doos)
 
     # ---------- het rooster: plekken waar je kunt staan en hoe je van de ene naar de andere loopt ----------
     def _maak_rooster(self):
@@ -217,10 +242,12 @@ class Wereld:
         return [knopen[k] for k in route[1::2]] + [knopen[doel]]
 
 
-WERELDEN = {sleutel: Wereld(sleutel, kaart) for sleutel, kaart in kaarten.KAARTEN.items()}
+ALLE_KAARTEN = {**kaarten.KAARTEN, **zombiekaarten.KAARTEN}
+WERELDEN = {sleutel: Wereld(sleutel, kaart) for sleutel, kaart in ALLE_KAARTEN.items()}
 
 # Dit krijgt de browser om de maps te tekenen.
-VOOR_BROWSER = {sleutel: {"naam": kaarten.KAARTEN[sleutel]["naam"], "tekst": kaarten.KAARTEN[sleutel]["tekst"],
+VOOR_BROWSER = {sleutel: {"naam": ALLE_KAARTEN[sleutel]["naam"], "tekst": ALLE_KAARTEN[sleutel]["tekst"],
                           "half": [w.half_x, w.half_z], "blokken": w.blokken, "props": w.props,
-                          "verdieping": w.verdieping}
+                          "verdieping": w.verdieping,
+                          "zombies": w.zombies and {k: w.zombies[k] for k in ("deuren", "ramen", "graven", "plekken")}}
                 for sleutel, w in WERELDEN.items()}
