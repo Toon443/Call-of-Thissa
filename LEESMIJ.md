@@ -1,6 +1,6 @@
 # Call of Schiet
 
-Shooter in de browser voor maximaal 8 spelers, met Team Deathmatch en Infected.
+Shooter in de browser voor maximaal 8 spelers, met Team Deathmatch, Infected en Prophunt op vijf maps.
 
 ## Spelen
 1. Pak de zip uit.
@@ -16,14 +16,22 @@ Werkt dubbelklikken niet? Typ dan in een terminal in deze map:
     python server.py --online
 
 ## Spelmodi
-De host kiest in de lobby de spelmodus, de speeltijd, het aantal kills om te winnen en de bots.
+De host kiest in de lobby de spelmodus, de map, de speeltijd, het aantal kills om te winnen en de bots.
 - **Team Deathmatch**: het eerste team met genoeg kills wint.
 - **Infected**: iedereen begint als overlever en na 8 seconden wordt iemand besmet. Besmetten hebben een mes
   en zijn sneller. Wie wordt uitgeschakeld, wordt ook besmet. Haalt een overlever de eindtijd, dan winnen de overlevers.
+- **Prophunt**: één team verandert in voorwerpen (props) en krijgt 45 seconden om zich te verstoppen. De hunters zoeken
+  met een shotgun en een pistool. Alle props gevonden? Dan winnen de hunters de ronde, anders de props. Daarna wisselen de
+  teams van rol. Een prop mag 3 keer veranderen, heeft 2 flashbangs, kan zich vastzetten en kan fluiten om te lokken.
+
+## Maps
+Haven, Bouwplaats, Boerderij, Supermarkt en Dorp (drie keer zo groot). Elke map heeft 10 eigen props.
 
 ## Besturing
 WASD lopen, muis kijken en schieten, rechtermuis richten, Shift rennen, spatie springen, C bukken,
 R herladen, 1/2 wapen wisselen, G granaat of flashbang, Tab scorebord, Esc menu.
+
+Als prop: muiswiel of 1 t/m 0 prop kiezen, E veranderen, Q of rechtermuis vastzetten, F fluiten, G flashbang.
 
 ## Je class
 Kies in het menu een hoofdwapen, een pistool, een granaat of flashbang en een skin.
@@ -37,11 +45,14 @@ Koppel je PS4- of PS5-controller via bluetooth met je telefoon of computer en dr
 Linkerstick lopen, L3 rennen, rechterstick kijken, R2 schieten, L2 richten, kruis springen, rondje bukken,
 vierkant herladen, driehoek wapen wisselen, R1 of L1 granaat, pijl omhoog scorebord, Options menu.
 In de menu's kies je met de pijltjes en kruis. Met L1 en R1 blader je door de wapensoorten.
+Als prop: pijl links en rechts prop kiezen, driehoek veranderen, L2 vastzetten, R2 fluiten, R1 flashbang.
 
 ## Zelf aanpassen
 - `wapens.json`: alle wapens, werpwapens en skins (schade, tempo, magazijn, kleuren). Een makkelijke plek om te beginnen.
-- `spel.py`: de spelregels. Bovenaan staan getallen zoals `LEVEN` en `RESPAWN`.
-- `wereld.py`: de map, een lijst met blokken.
+- `spel.py`: de spelregels. Bovenaan staan getallen zoals `LEVEN`, `VERSTOPTIJD` en `PROP_WISSELS`.
+- `kaarten.py`: de maps, elk een lijst met blokken en props.
+- `props.json`: naam en maat van alle props. Hoe ze eruitzien staat in `static/props.js`.
+- `wereld.py`: rekenwerk voor botsingen, kogels en routes.
 - `bots.py`: hoe slim de bots zijn.
 - `server.py`: verbindingen en lobby's.
 - `static/`: wat je in de browser ziet (JavaScript).

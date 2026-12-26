@@ -68,3 +68,8 @@ export const klik = () => knal(0.2, 0, 3500, 0.04, 0, "bandpass");
 export const herlaad = (duur) => { klik(); setTimeout(klik, duur * 550); setTimeout(klik, duur * 900); };
 export const stap = (hard = 0.07, pan = 0) => knal(hard, pan, 500 + Math.random() * 250, 0.09);
 export const tel = (laatste) => piep(laatste ? 880 : 440, laatste ? 0.4 : 0.12, 0.2, "square");
+export const wissel = () => { piep(320, 0.12, 0.2, "triangle", 760); piep(760, 0.14, 0.16, "triangle", 1100, 0, 0.1); };
+export function fluitje(afstand, pan) {        // het fluitje van een prop: fuut-fiew
+  const h = 0.55 / (1 + afstand * 0.06);
+  piep(1500, 0.22, h, "sine", 2300, pan); piep(2300, 0.4, h, "sine", 1250, pan, 0.26);
+}

@@ -1,0 +1,62 @@
+{
+  "haven": {
+    "krat": {"naam": "Houten krat", "maat": [1.4, 1.4, 1.4]},
+    "vat": {"naam": "Olievat", "maat": [0.7, 1.1, 0.7]},
+    "haspel": {"naam": "Kabelhaspel", "maat": [1.3, 1.3, 0.9]},
+    "bolder": {"naam": "Bolder", "maat": [0.8, 0.75, 0.6]},
+    "viskist": {"naam": "Kist met vis", "maat": [1.0, 0.5, 0.65]},
+    "anker": {"naam": "Anker", "maat": [1.2, 1.5, 0.4]},
+    "boei": {"naam": "Boei", "maat": [0.9, 1.6, 0.9]},
+    "gasfles": {"naam": "Gasfles", "maat": [0.42, 1.2, 0.42]},
+    "touw": {"naam": "Rol touw", "maat": [0.9, 0.42, 0.9]},
+    "steekwagen": {"naam": "Steekwagen", "maat": [0.6, 1.3, 0.7]}
+  },
+  "bouwplaats": {
+    "kruiwagen": {"naam": "Kruiwagen", "maat": [0.75, 0.75, 1.5]},
+    "molen": {"naam": "Cementmolen", "maat": [0.9, 1.4, 1.1]},
+    "pylon": {"naam": "Pylon", "maat": [0.46, 0.75, 0.46]},
+    "bigbag": {"naam": "Zak zand", "maat": [1.1, 1.05, 1.1]},
+    "stenen": {"naam": "Pallet met stenen", "maat": [1.2, 1.0, 1.0]},
+    "gereedschap": {"naam": "Gereedschapskist", "maat": [0.75, 0.5, 0.4]},
+    "toilet": {"naam": "Bouwtoilet", "maat": [1.15, 2.3, 1.15]},
+    "afzethek": {"naam": "Afzethek", "maat": [1.5, 1.05, 0.5]},
+    "bouwlamp": {"naam": "Bouwlamp", "maat": [0.9, 1.75, 0.9]},
+    "emmer": {"naam": "Emmer verf", "maat": [0.4, 0.42, 0.4]}
+  },
+  "boerderij": {
+    "hooibaal": {"naam": "Hooibaal", "maat": [1.3, 0.75, 0.8]},
+    "melkbus": {"naam": "Melkbus", "maat": [0.45, 0.85, 0.45]},
+    "pompoen": {"naam": "Pompoen", "maat": [0.65, 0.55, 0.65]},
+    "verschrikker": {"naam": "Vogelverschrikker", "maat": [1.4, 1.9, 0.55]},
+    "regenton": {"naam": "Regenton", "maat": [0.8, 1.05, 0.8]},
+    "kippenhok": {"naam": "Kippenhok", "maat": [1.3, 1.25, 1.0]},
+    "voerbak": {"naam": "Voerbak", "maat": [1.6, 0.6, 0.65]},
+    "appelmand": {"naam": "Mand appels", "maat": [0.65, 0.5, 0.65]},
+    "hakblok": {"naam": "Hakblok met bijl", "maat": [0.65, 1.0, 0.65]},
+    "voerzak": {"naam": "Zak voer", "maat": [0.6, 0.8, 0.4]}
+  },
+  "supermarkt": {
+    "winkelwagen": {"naam": "Winkelwagen", "maat": [0.6, 1.05, 1.0]},
+    "mandjes": {"naam": "Stapel mandjes", "maat": [0.5, 0.85, 0.38]},
+    "doos": {"naam": "Kartonnen doos", "maat": [0.75, 0.6, 0.6]},
+    "flessenkrat": {"naam": "Krat flessen", "maat": [0.45, 0.42, 0.35]},
+    "chipsrek": {"naam": "Rek met chips", "maat": [0.9, 1.6, 0.55]},
+    "koeler": {"naam": "Drankkoeler", "maat": [0.75, 1.9, 0.7]},
+    "prullenbak": {"naam": "Prullenbak", "maat": [0.5, 0.95, 0.5]},
+    "reclamebord": {"naam": "Reclamebord", "maat": [0.7, 1.1, 0.55]},
+    "wcpapier": {"naam": "Stapel wc-papier", "maat": [0.9, 1.1, 0.7]},
+    "fruitkist": {"naam": "Kist sinaasappels", "maat": [0.7, 0.42, 0.5]}
+  },
+  "dorp": {
+    "brievenbus": {"naam": "Brievenbus", "maat": [0.6, 1.35, 0.5]},
+    "bank": {"naam": "Parkbank", "maat": [1.7, 0.9, 0.65]},
+    "bloembak": {"naam": "Bloembak", "maat": [1.2, 0.85, 0.6]},
+    "kliko": {"naam": "Kliko", "maat": [0.6, 1.1, 0.75]},
+    "brandkraan": {"naam": "Brandkraan", "maat": [0.5, 0.85, 0.4]},
+    "telefooncel": {"naam": "Telefooncel", "maat": [1.0, 2.35, 1.0]},
+    "kabouter": {"naam": "Tuinkabouter", "maat": [0.36, 0.75, 0.36]},
+    "terrastafel": {"naam": "Terrastafel", "maat": [1.0, 0.8, 1.0]},
+    "hondenhok": {"naam": "Hondenhok", "maat": [0.9, 0.95, 1.1]},
+    "verkeersbord": {"naam": "Verkeersbord", "maat": [0.65, 2.2, 0.3]}
+  }
+}

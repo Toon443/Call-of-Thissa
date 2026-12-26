@@ -43,7 +43,7 @@ def nieuwe_code():
 def lobby_lijst():
     return {"t": "lobbys", "lijst": [
         {"code": l.code, "naam": l.naam, "spelers": len(l.mensen()), "max": spel.MAX_SPELERS, "fase": l.fase,
-         "modus": l.modus}
+         "modus": l.modus, "kaart": l.wereld.id}
         for l in lobbys.values() if not l.prive]}
 
 
@@ -112,12 +112,18 @@ def verwerk(s, m):
         lobby.doel = max(5, min(100, int(m.get("doel", lobby.doel))))
         lobby.minuten = max(1, min(20, int(m.get("minuten", lobby.minuten))))
         lobby.bots = max(0, min(spel.PER_TEAM, int(m.get("bots", lobby.bots))))
-        if m.get("modus") in spel.MODI:
+        if m.get("modus") in spel.MODI and m["modus"] != lobby.modus:
             lobby.modus = m["modus"]
+            lobby.minuten = spel.STANDAARD_MINUTEN[lobby.modus]
+        if m.get("kaart") in wereld.WERELDEN:
+            lobby.wereld = wereld.WERELDEN[m["kaart"]]
+        if m.get("rondes") in (2, 4, 6):
+            lobby.rondes = m["rondes"]
         if m.get("niveau") in spel.bots.NIVEAUS:
             lobby.niveau = m["niveau"]
         lobby.bots_bijwerken()
         lobby.stuur_lobby()
+        lijst_rondsturen()
     elif soort == "start" and s.id == lobby.host:
         fout = lobby.start()
         if fout:
@@ -135,6 +141,14 @@ def verwerk(s, m):
         lobby.wissel(s, m.get("h"))
     elif soort == "g":
         lobby.gooi(s, m, nu)
+
+    # Alleen voor props in Prophunt
+    elif soort == "prop":
+        lobby.verander_prop(s, m.get("prop"))
+    elif soort == "vast":
+        lobby.zet_vast(s, m.get("aan"))
+    elif soort == "fluit":
+        lobby.fluit(s, nu)
 
 
 async def websocket(request):
@@ -161,7 +175,7 @@ async def websocket(request):
     speler = spel.Speler(sid, "Speler", stuur)
     verbindingen[sid] = speler
     taak = asyncio.create_task(schrijver())
-    stuur({"t": "welkom", "id": sid, "config": spel.CONFIG, "blokken": wereld.BLOKKEN,
+    stuur({"t": "welkom", "id": sid, "config": spel.CONFIG, "kaarten": wereld.VOOR_BROWSER,
            "link": publieke_link, "max": spel.MAX_SPELERS})
     stuur(lobby_lijst())
     budget, laatst = 200.0, time.perf_counter()
