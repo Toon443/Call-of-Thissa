@@ -1,4 +1,4 @@
-"""De spelregels: spelers, lobby's en een potje Team Deathmatch."""
+"""De spelregels: spelers, lobby's en de spelmodi (Team Deathmatch, Infected en Prophunt)."""
 import json
 import math
 import random
@@ -25,7 +25,12 @@ AFTELLEN = 4
 EINDSCHERM = 10
 EERSTE_BESMETTING = 8     # Infected: zoveel seconden na de start wordt iemand besmet
 RESPAWN_BESMET = 2.0
-MODI = ("tdm", "infected")
+MODI = ("tdm", "infected", "prophunt")
+STANDAARD_MINUTEN = {"tdm": 8, "infected": 8, "prophunt": 3}
+VERSTOPTIJD = 45          # Prophunt: zoveel seconden mogen de props zich verstoppen
+PROP_WISSELS = 3          # Prophunt: zo vaak mag je van prop veranderen
+FLUIT_PAUZE = 4.0         # Prophunt: seconden tussen twee keer fluiten
+RONDE_PAUZE = 7           # Prophunt: seconden tussen twee rondes
 FLASH_STRAAL = 22.0
 FLASH_DUUR = 4.2          # seconden blind als hij vlak voor je neus afgaat
 GRANAAT_STRAAL = 6.0
@@ -68,6 +73,12 @@ class Speler:
         self.brein = {}
         self.loop_budget = 3.0
         self.laatste_stap = 0
+        self.prop = None          # Prophunt: welke prop je nu bent
+        self.maat = None          # breedte, hoogte en diepte van die prop
+        self.wissels = 0
+        self.vast = False         # vastgezet? dan beweegt je prop niet meer
+        self.prop_yaw = 0.0       # hoe de prop gedraaid staat
+        self.volgende_fluit = 0
 
     def kies(self, keuze):
         """Neem een nieuwe class over, maar alleen als alles echt bestaat."""
@@ -81,9 +92,13 @@ class Speler:
         return WAPENS[self.wapens[self.hand]]
 
     def hoogte(self):
+        if self.prop:
+            return self.maat[1]
         return 1.25 if self.vlaggen & HURKT else 1.8
 
     def oog(self):
+        if self.prop:
+            return (self.x, self.y + min(1.62, self.maat[1] + 0.2), self.z)
         return (self.x, self.y + (1.07 if self.vlaggen & HURKT else 1.62), self.z)
 
     def plek_op(self, tijd):
@@ -104,6 +119,12 @@ class Lobby:
         self.host = None
         self.spelers = {}
         self.modus = "tdm"
+        self.wereld = wereld.WERELDEN["haven"]
+        self.rondes = 2              # Prophunt: aantal rondes, na elke ronde wisselen de teams
+        self.ronde = 0
+        self.prop_team = 0
+        self.verstop_tot = 0
+        self.gefloten = None         # (x, z, tijd) van de laatste fluit, voor de bots
         self.besmet_om = 0
         self.doel = 40
         self.minuten = 8
@@ -135,6 +156,7 @@ class Lobby:
         if self.infected_bezig():
             # Later binnenkomen bij Infected? Dan begin je besmet (als er al een besmetting is).
             speler.team = 1 if self.fase == "bezig" and self.besmetten() else 0
+        props_over = len(self.levende_props())
         self.spelers[speler.id] = speler
         if self.host is None:
             self.host = speler.id
@@ -142,7 +164,9 @@ class Lobby:
         self.stuur_lobby()
         if self.fase in ("aftellen", "bezig"):
             speler.stuur({"t": "start"})
-            self.spawn(speler, time.perf_counter())
+            # Nam je de plek van een levende prop-bot over? Dan leef jij verder.
+            if self.mag_spawnen(speler, time.perf_counter()) or len(self.levende_props()) < props_over:
+                self.spawn(speler, time.perf_counter())
 
     def eruit(self, speler):
         self.spelers.pop(speler.id, None)
@@ -166,7 +190,7 @@ class Lobby:
         for team in (0, 1):
             echte = len(self.in_team(team, True))
             nodig = max(0, min(self.bots, PER_TEAM) - echte)
-            robots = self.in_team(team, False)
+            robots = sorted(self.in_team(team, False), key=lambda b: not b.leeft)     # dode bots gaan als eerste weg
             for bot in robots[nodig:]:
                 del self.spelers[bot.id]
             for _ in range(nodig - len(robots)):
@@ -181,7 +205,7 @@ class Lobby:
                     "wapen": random.choice([w for w in WAPENS if WAPENS[w]["groep"] == groep]),
                     "pistool": "p9", "werp": "granaat", "skin": random.choice(list(SKINS))}
                 self.spelers[bot.id] = bot
-                if self.fase in ("aftellen", "bezig"):
+                if self.fase in ("aftellen", "bezig") and self.mag_spawnen(bot, time.perf_counter()):
                     self.spawn(bot, time.perf_counter())
 
     def stuur(self, bericht, behalve=None):
@@ -194,7 +218,8 @@ class Lobby:
         self.stuur({
             "t": "lobby", "code": self.code, "naam": self.naam, "prive": self.prive,
             "host": self.host, "fase": self.fase, "modus": self.modus, "doel": self.doel, "minuten": self.minuten,
-            "bots": self.bots, "niveau": self.niveau, "score": self.score,
+            "bots": self.bots, "niveau": self.niveau, "score": self.score, "kaart": self.wereld.id,
+            "rondes": self.rondes, "ronde": self.ronde, "prop_team": self.prop_team,
             "spelers": [{"id": s.id, "naam": s.naam, "team": s.team, "uit": s.uitrusting,
                          "bot": s.is_bot, "k": s.kills, "d": s.deaths}
                         for s in self.spelers.values()],
@@ -213,6 +238,7 @@ class Lobby:
         self.score = [0, 0]
         self.granaten = {}
         self.fase, self.fase_tot = "aftellen", nu + AFTELLEN
+        self.ronde, self.prop_team, self.verstop_tot, self.gefloten = 1, 0, 0, None
         for s in self.spelers.values():
             s.kills = s.deaths = 0
             s.wordt_besmet = False
@@ -227,6 +253,90 @@ class Lobby:
         for s in self.spelers.values():
             self.spawn(s, nu)
         return None
+
+    # ---------- Prophunt ----------
+    def prophunt_bezig(self):
+        return self.modus == "prophunt" and self.fase != "lobby"
+
+    def is_prop(self, s):
+        return self.prophunt_bezig() and s.team == self.prop_team
+
+    def levende_props(self):
+        return [s for s in self.spelers.values() if s.leeft and s.prop]
+
+    def verstoppen(self, nu):
+        """Zijn de props zich nog aan het verstoppen? Dan staan de hunters stil."""
+        return self.modus == "prophunt" and self.fase == "bezig" and nu < self.verstop_tot
+
+    def mag_spawnen(self, s, nu):
+        """Een gevonden prop komt pas in de volgende ronde terug."""
+        return not self.is_prop(s) or self.fase == "aftellen" or self.verstoppen(nu)
+
+    def prophunt_stap(self, nu):
+        """Is de ronde voorbij? Alle props gevonden: hunters winnen. Tijd om: props winnen."""
+        hunters = self.in_team(1 - self.prop_team)
+        if not hunters or not self.in_team(self.prop_team):
+            self.einde(nu)
+        elif not self.levende_props():
+            self.ronde_klaar(1 - self.prop_team, nu)
+
+    def ronde_klaar(self, winnaar, nu):
+        self.score[winnaar] += 1
+        self.granaten = {}
+        if self.ronde >= self.rondes:
+            self.einde(nu)
+            return
+        self.fase, self.fase_tot = "wissel", nu + RONDE_PAUZE
+        self.stuur_lobby()
+        self.stuur({"t": "ronde", "winnaar": winnaar, "props": winnaar == self.prop_team})
+
+    def nieuwe_ronde(self, nu):
+        if not self.in_team(0) or not self.in_team(1):
+            self.fase = "bezig"
+            self.einde(nu)
+            return
+        self.ronde += 1
+        self.prop_team = 1 - self.prop_team
+        self.verstop_tot, self.gefloten = 0, None
+        self.fase, self.fase_tot = "aftellen", nu + AFTELLEN
+        for s in self.spelers.values():
+            s.reset()
+        self.stuur_lobby()
+        self.stuur({"t": "start"})
+        for s in self.spelers.values():
+            self.spawn(s, nu)
+
+    def word_prop(self, s, prop):
+        s.prop, s.maat = prop, self.wereld.props[prop]["maat"]
+
+    def verander_prop(self, s, prop):
+        if (not s.leeft or not s.prop or s.wissels <= 0 or prop == s.prop
+                or prop not in self.wereld.props or self.fase != "bezig"):
+            return
+        b, h, d = self.wereld.props[prop]["maat"]
+        if self.wereld.in_blok(s.x, s.y + 0.06, s.z, max(0.2, min(0.6, max(b, d) / 2)), h - 0.06):
+            s.stuur({"t": "fout", "tekst": "Die prop past hier niet. Loop een stukje verder."})
+            return
+        self.word_prop(s, prop)
+        s.wissels -= 1
+        s.stuur({"t": "prop", "prop": prop, "wissels": s.wissels})
+
+    def zet_vast(self, s, aan):
+        """Vastgezet staat je prop netjes recht en blijft hij staan, ook als je rondkijkt."""
+        if not s.leeft or not s.prop:
+            return
+        s.vast = bool(aan)
+        if s.vast:
+            s.prop_yaw = round(s.yaw / (math.pi / 2)) * math.pi / 2
+
+    def fluit(self, s, nu):
+        if not s.leeft or not s.prop or self.fase != "bezig" or nu < s.volgende_fluit:
+            return
+        s.volgende_fluit = nu + FLUIT_PAUZE
+        # Op de kaart van de hunters komt een plek in de buurt, niet precies de goede.
+        x, z = s.x + random.uniform(-3, 3), s.z + random.uniform(-3, 3)
+        self.gefloten = (x, z, nu)
+        self.stuur({"t": "fluit", "p": [round(s.x, 1), round(s.y + 0.5, 1), round(s.z, 1)], "b": [round(x, 1), round(z, 1)]})
 
     # ---------- Infected ----------
     def infected_bezig(self):
@@ -265,13 +375,20 @@ class Lobby:
             self.einde(nu)
 
     def geef_wapens(self, s):
-        """De eigen class, of een mes als je besmet bent."""
+        """De eigen class, behalve voor besmetten (Infected) en in Prophunt."""
         s.wapens = [s.uitrusting["wapen"], s.uitrusting["pistool"]]
         s.werp = s.uitrusting["werp"]
         s.granaten = WERPWAPENS[s.werp]["aantal"]
         if self.modus == "infected" and s.team == 1:
             # De eerste besmette houdt zijn pistool zolang hij alleen is.
             s.wapens = ["mes", s.uitrusting["pistool"] if len(self.besmetten()) == 1 else "mes"]
+            s.granaten = 0
+        elif self.is_prop(s):                 # props hebben geen wapen, wel flashbangs
+            s.wapens, s.werp = ["mes", "mes"], "flash"
+            s.granaten = WERPWAPENS["flash"]["aantal"]
+        elif self.modus == "prophunt":        # hunters: alleen een shotgun en een pistool
+            if WAPENS[s.wapens[0]]["groep"] != "shotgun":
+                s.wapens[0] = "ram"
             s.granaten = 0
         s.munitie = [[WAPENS[w]["magazijn"], WAPENS[w]["reserve"]] for w in s.wapens]
 
@@ -287,9 +404,9 @@ class Lobby:
                                                 if v.team == s.team and v.leeft and v is not s]
         beste, beste_punten = None, -1e9
         for kant in (0, 1):
-            for (x, z) in wereld.SPAWNS[kant]:
+            for (x, z) in self.wereld.spawns[kant]:
                 punten = min([math.hypot(v.x - x, v.z - z) for v in vijanden] + [40])
-                if kant == s.team and self.modus == "tdm":
+                if kant == s.team and self.modus != "infected":
                     punten += 16
                 if any(math.hypot(v.x - x, v.z - z) < 1.5 for v in vrienden):
                     punten -= 30
@@ -304,10 +421,14 @@ class Lobby:
         s.schild_tot = nu + SPAWN_SCHILD
         s.laatste_stap = nu
         self.geef_wapens(s)
+        if self.is_prop(s):
+            self.word_prop(s, random.choice(self.wereld.prop_lijst))
+            s.wissels, s.prop_yaw = PROP_WISSELS, s.yaw
         if nieuw_besmet:
             self.stuur_lobby()
         s.stuur({"t": "spawn", "x": s.x, "y": s.y, "z": s.z, "yaw": s.yaw, "leven": s.leven_nr,
-                 "wapens": s.wapens, "granaten": s.granaten, "werp": s.werp})
+                 "wapens": s.wapens, "granaten": s.granaten, "werp": s.werp,
+                 "prop": s.prop, "wissels": s.wissels})
 
     def beweeg(self, s, m, nu):
         """Een speler zegt waar hij staat. We controleren of dat kan (tegen valsspelen)."""
@@ -317,13 +438,18 @@ class Lobby:
         yaw, pitch = float(m["y"]), float(m["h"])
         if not all(math.isfinite(v) for v in (x, y, z, yaw, pitch)):
             return
+        if s.vast:                               # vastgezet: alleen rondkijken
+            s.yaw, s.pitch, s.vlaggen, s.laatste_stap = yaw, max(-1.55, min(1.55, pitch)), 0, nu
+            return
+        straal, hoog = (0.17, min(0.9, s.maat[1] * 0.8)) if s.prop else (0.3, 0.9)
+        stil = self.fase == "aftellen" or (self.verstoppen(nu) and not s.prop)
         s.loop_budget = min(5.0, s.loop_budget + (nu - s.laatste_stap) * 9.5)
         s.laatste_stap = nu
         afstand = math.hypot(x - s.x, z - s.z)
         fout = (afstand > s.loop_budget or y < -0.05 or y > 7
-                or y - s.y > 2.2 or wereld.in_blok(x, y + 0.06, z, 0.3, 0.9)
-                or abs(x) > wereld.HALF_X or abs(z) > wereld.HALF_Z
-                or (self.fase == "aftellen" and afstand > 0.2))
+                or y - s.y > 2.2 or self.wereld.in_blok(x, y + 0.06, z, straal, hoog)
+                or abs(x) > self.wereld.half_x or abs(z) > self.wereld.half_z
+                or (stil and afstand > 0.2))
         if fout:
             s.stuur({"t": "terug", "x": s.x, "y": s.y, "z": s.z})
             return
@@ -331,6 +457,7 @@ class Lobby:
         s.x, s.y, s.z = x, y, z
         s.yaw, s.pitch = yaw, max(-1.55, min(1.55, pitch))
         s.vlaggen = int(m.get("f", 0)) & 31
+        s.prop_yaw = yaw
 
     def wissel(self, s, hand):
         if s.leeft and hand in (0, 1):
@@ -348,7 +475,8 @@ class Lobby:
             munitie, wapen = s.munitie[s.hand], s.wapen()
             erbij = min(wapen["magazijn"] - munitie[0], munitie[1])
             munitie[0] += erbij
-            munitie[1] -= erbij
+            if self.modus != "prophunt":      # hunters raken nooit door hun kogels heen
+                munitie[1] -= erbij
             s.herlaad_klaar = 0
 
     def schiet_bericht(self, s, m, nu):
@@ -366,7 +494,7 @@ class Lobby:
         if len(o) != 3 or not all(math.isfinite(v) for v in o + (tijd,)) or not richtingen:
             return
         oog = s.oog()
-        if math.dist(o, oog) > 1.6 or not wereld.vrij_zicht(oog, o):
+        if math.dist(o, oog) > 1.6 or not self.wereld.vrij_zicht(oog, o):
             o = oog
         self.herladen_af(s, nu, speling=0.25)
         self.schiet(s, o, richtingen, max(nu - 0.45, min(nu, tijd)), nu)
@@ -374,7 +502,7 @@ class Lobby:
     def schiet(self, s, o, richtingen, tijd, nu):
         wapen = s.wapen()
         munitie = s.munitie[s.hand]
-        if self.fase != "bezig" or not s.leeft or s.herlaad_klaar:
+        if self.fase != "bezig" or not s.leeft or s.herlaad_klaar or s.prop or self.verstoppen(nu):
             return
         mes = "bereik" in wapen
         if munitie[0] <= 0 and not mes:
@@ -389,9 +517,14 @@ class Lobby:
         einden, schade = [], {}
         plekken = [(v, v.plek_op(tijd)) for v in self.vijanden(s)]
         for d in richtingen:
-            afstand = wereld.straal_wereld(o, d, wapen.get("bereik", 120))
+            afstand = self.wereld.straal_wereld(o, d, wapen.get("bereik", 120))
             geraakt, hoofd = None, False
             for v, (x, y, z, h) in plekken:
+                if v.prop:
+                    t = self.raak_prop(o, d, v, x, y, z)
+                    if t is not None and t < afstand:
+                        afstand, geraakt, hoofd = t, v, False
+                    continue
                 lijf = wereld.straal_doos(o, d, (x - 0.36, y, z - 0.36, x + 0.36, y + h - 0.32, z + 0.36))
                 kop = wereld.straal_doos(o, d, (x - 0.19, y + h - 0.32, z - 0.19, x + 0.19, y + h + 0.03, z + 0.19))
                 for t, is_kop in ((lijf, False), (kop, True)):
@@ -410,6 +543,16 @@ class Lobby:
         for vid, (punten, hoofd) in schade.items():
             self.doe_schade(self.spelers[vid], punten, s, s.wapens[s.hand], hoofd, nu)
 
+    @staticmethod
+    def raak_prop(o, d, v, x, y, z):
+        """Draai de kogel mee met de prop, dan is de prop gewoon een rechte doos."""
+        c, n = math.cos(v.prop_yaw), math.sin(v.prop_yaw)
+        b, h, diep = v.maat
+        px, pz = o[0] - x, o[2] - z
+        return wereld.straal_doos((px * c - pz * n, o[1] - y, px * n + pz * c),
+                                  (d[0] * c - d[2] * n, d[1], d[0] * n + d[2] * c),
+                                  (-b / 2, 0, -diep / 2, b / 2, h, diep / 2))
+
     def doe_schade(self, v, punten, dader, wapen, hoofd, nu):
         if not v.leeft or nu < v.schild_tot or self.fase != "bezig":
             return
@@ -419,7 +562,7 @@ class Lobby:
         if dader is not v:
             dader.stuur({"t": "raak", "s": round(punten), "hoofd": hoofd, "dood": dood})
         v.stuur({"t": "au", "hp": max(0, round(v.hp)), "van": [round(dader.x, 1), round(dader.z, 1)]})
-        if v.is_bot and dader is not v and not v.brein.get("doel"):
+        if v.is_bot and not v.prop and dader is not v and not v.brein.get("doel"):
             v.brein["kijk"] = 0
             v.yaw = math.atan2(-(dader.x - v.x), -(dader.z - v.z))
         if not dood:
@@ -430,6 +573,8 @@ class Lobby:
         if self.modus == "infected":
             v.wordt_besmet = v.team == 0      # bij de volgende spawn ben je besmet
             wacht = RESPAWN_BESMET
+        elif self.modus == "prophunt":
+            wacht = 0                         # je kijkt mee tot de volgende ronde
         v.respawn_om = nu + wacht
         if dader is not v:
             dader.kills += 1
@@ -465,7 +610,7 @@ class Lobby:
                 nieuw[as_] += v[as_] * dt
                 bots_tegen = nieuw[1] < 0.1 or any(
                     a[0] - 0.1 < nieuw[0] < a[3] + 0.1 and a[1] - 0.1 < nieuw[1] < a[4] + 0.1
-                    and a[2] - 0.1 < nieuw[2] < a[5] + 0.1 for a in wereld.DOZEN)
+                    and a[2] - 0.1 < nieuw[2] < a[5] + 0.1 for a in self.wereld.buurt(nieuw[0], nieuw[2]))
                 if bots_tegen:
                     v[as_] *= -0.4
                     if as_ == 1:
@@ -492,7 +637,7 @@ class Lobby:
         for s in self.doelen(dader):
             borst = (s.x, s.y + s.hoogte() * 0.6, s.z)
             afstand = math.dist(p, borst)
-            if afstand < GRANAAT_STRAAL and wereld.vrij_zicht((p[0], p[1] + 0.15, p[2]), borst):
+            if afstand < GRANAAT_STRAAL and self.wereld.vrij_zicht((p[0], p[1] + 0.15, p[2]), borst):
                 self.doe_schade(s, GRANAAT_SCHADE * (1 - afstand / GRANAAT_STRAAL), dader, "granaat", False, nu)
 
     def flash(self, p, dader, nu):
@@ -500,7 +645,7 @@ class Lobby:
         for s in self.doelen(dader):
             oog = s.oog()
             afstand = math.dist(p, oog)
-            if afstand > FLASH_STRAAL or nu < s.schild_tot or not wereld.vrij_zicht((p[0], p[1] + 0.15, p[2]), oog):
+            if afstand > FLASH_STRAAL or nu < s.schild_tot or not self.wereld.vrij_zicht((p[0], p[1] + 0.15, p[2]), oog):
                 continue
             # Kijk je ernaartoe, dan ben je langer blind dan met je rug ernaartoe.
             kijk = (-math.sin(s.yaw) * math.cos(s.pitch), math.sin(s.pitch), -math.cos(s.yaw) * math.cos(s.pitch))
@@ -523,6 +668,13 @@ class Lobby:
         if self.fase == "aftellen" and nu >= self.fase_tot:
             self.fase, self.fase_tot = "bezig", nu + self.minuten * 60
             self.besmet_om = nu + EERSTE_BESMETTING
+            if self.modus == "prophunt":
+                self.verstop_tot = nu + VERSTOPTIJD
+                self.fase_tot += VERSTOPTIJD
+        elif self.fase == "wissel" and nu >= self.fase_tot:
+            self.nieuwe_ronde(nu)
+        elif self.fase == "bezig" and nu >= self.fase_tot and self.modus == "prophunt":
+            self.ronde_klaar(self.prop_team, nu)
         elif self.fase == "bezig" and nu >= self.fase_tot:
             self.einde(nu)
         elif self.fase == "einde" and nu >= self.fase_tot:
@@ -536,11 +688,11 @@ class Lobby:
         self.route_vrij = True
         for s in list(self.spelers.values()):
             if not s.leeft:
-                if self.fase == "bezig" and nu >= s.respawn_om:
+                if self.fase == "bezig" and nu >= s.respawn_om and self.mag_spawnen(s, nu):
                     self.spawn(s, nu)
                 continue
             self.herladen_af(s, nu)
-            if s.hp < LEVEN and nu - s.laatste_schade > HERSTEL_NA:
+            if s.hp < LEVEN and not s.prop and nu - s.laatste_schade > HERSTEL_NA:
                 s.hp = min(LEVEN, s.hp + HERSTEL_SNELHEID * dt)
             if s.is_bot and self.fase == "bezig":
                 bots.denk(s, self, dt, nu)
@@ -549,11 +701,16 @@ class Lobby:
             self.granaten_stap(dt, nu)
         if self.fase == "bezig" and self.modus == "infected":
             self.infected_stap(nu)
+        if self.fase == "bezig" and self.modus == "prophunt":
+            self.prophunt_stap(nu)
+        verstop = round(max(0, self.verstop_tot - nu), 1) if self.verstoppen(nu) else 0
         self.stuur({
             "t": "snap", "n": round(nu, 3), "fase": self.fase, "over": round(max(0, self.fase_tot - nu), 1),
-            "p": [[s.id, round(s.x, 2), round(s.y, 2), round(s.z, 2), round(s.yaw, 3), round(s.pitch, 2),
+            "verstop": verstop, "props": len(self.levende_props()),
+            "p": [[s.id, round(s.x, 2), round(s.y, 2), round(s.z, 2), round(s.prop_yaw if s.prop else s.yaw, 3), round(s.pitch, 2),
                    s.vlaggen, round(s.hp), int(s.leeft), WAPEN_LIJST.index(s.wapens[s.hand]),
-                   int(nu < s.schild_tot)] for s in self.spelers.values()],
+                   int(nu < s.schild_tot),
+                   self.wereld.prop_lijst.index(s.prop) if s.prop else -1] for s in self.spelers.values()],
             "g": [[gid] + [round(c, 2) for c in g["p"]] + [g["soort"]] for gid, g in self.granaten.items()],
         })
 

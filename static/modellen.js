@@ -1,5 +1,6 @@
-// Alles wat je ziet: de haven, de wapens en de spelers. Getekend met code, dus zonder losse plaatjes.
+// Alles wat je ziet: de maps, de wapens en de spelers. De props staan in props.js. Getekend met code, dus zonder losse plaatjes.
 import * as THREE from "./lib/three.module.js";
+import { voegSamen, propVorm, propMat, isBouwsel, bouwselDelen, teken } from "./props.js";
 
 export const TEAMKLEUR = [0x2a74d8, 0xf0641e, 0x5aa52f]   /* blauw, oranje, besmet */;
 
@@ -96,53 +97,189 @@ function doosGeo(b, h, d, tegel) {
   return geo;
 }
 
-// ---------- de haven ----------
-export function bouwWereld(scene, blokken) {
-  const mat = (o) => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.05, ...o });
-  const beton = betonDoek("#8f938c");
+// ---------- extra texturen voor de andere maps ----------
+const planken = (kleuren, donker) => doek(512, 512, (g, b, h) => {
+  for (let i = 0; i < 16; i++) {
+    g.fillStyle = kleuren[i % kleuren.length]; g.fillRect(i * 32, 0, 32, h); g.fillStyle = donker; g.fillRect(i * 32, 0, 3, h);
+    for (let k = 0; k < 10; k++) { g.fillStyle = "rgba(0,0,0,.09)"; g.fillRect(i * 32 + 4 + Math.random() * 24, Math.random() * h, 2, 90); }
+  }
+  vuil(g, b, h, 40, "30,15,10", 60);
+});
+const blokkenDoek = (basis, voeg, bb, bh) => doek(512, 512, (g, b, h) => {
+  g.fillStyle = voeg; g.fillRect(0, 0, b, h);
+  for (let r = 0; r * bh < h; r++) for (let k = -1; k * bb < b; k++) { const l = Math.random() * 14 - 7; g.fillStyle = `rgb(${basis.map((v) => v + l).join(",")})`; g.fillRect(k * bb + (r % 2) * bb / 2 + 2, r * bh + 2, bb - 4, bh - 4); }
+  vuil(g, b, h, 50, "30,25,20", 70); spikkel(g, b, h, 6000);
+});
+const effen = (basis, vlek, n = 9000) => doek(512, 512, (g, b, h) => { g.fillStyle = basis; g.fillRect(0, 0, b, h); vuil(g, b, h, 120, vlek, 70); vuil(g, b, h, 60, "255,245,215", 60); spikkel(g, b, h, n); });
+const blad = (basis, licht) => doek(512, 512, (g, b, h) => { g.fillStyle = basis; g.fillRect(0, 0, b, h); for (let i = 0; i < 5000; i++) { g.fillStyle = licht[i % licht.length]; g.beginPath(); g.ellipse(Math.random() * b, Math.random() * h, 5, 2.5, Math.random() * 3, 0, 7); g.fill(); } });
+const gras = () => doek(512, 512, (g, b, h) => { g.fillStyle = "#76904a"; g.fillRect(0, 0, b, h); vuil(g, b, h, 90, "60,70,20", 70); vuil(g, b, h, 60, "215,200,110", 60); for (let i = 0; i < 7000; i++) { g.fillStyle = ["rgba(60,85,30,.35)", "rgba(160,180,90,.3)"][i % 2]; g.fillRect(Math.random() * b, Math.random() * h, 1.5, 6); } });
+const tegels = () => doek(512, 512, (g, b, h) => { for (let i = 0; i < 4; i++) for (let k = 0; k < 4; k++) { g.fillStyle = (i + k) % 2 ? "#d9d8cf" : "#cbcac0"; g.fillRect(i * 128, k * 128, 128, 128); g.strokeStyle = "rgba(90,90,85,.45)"; g.lineWidth = 3; g.strokeRect(i * 128, k * 128, 128, 128); } vuil(g, b, h, 40, "80,80,70", 60); });
+const schapDoek = () => doek(1024, 512, (g, b, h) => {        // planken vol pakken en blikken
+  g.fillStyle = "#4a5356"; g.fillRect(0, 0, b, h);
+  const kl = ["#c93a28", "#f0b520", "#2a66a8", "#3f7f45", "#eae6da", "#ee6c1c", "#7a4a8a", "#58a7b8"];
+  for (let r = 0; r < 4; r++) {
+    let x = 6; while (x < b - 62) {      // een pak is hooguit 60 breed, dus er past altijd nog een
+      const k = kl[Math.floor(Math.random() * 8)], w = 30 + Math.random() * 30, l = 70 + Math.random() * 34, n = 2 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < n && x < b - w; i++, x += w + 3) { g.fillStyle = k; g.fillRect(x, r * 128 + 116 - l, w, l); g.fillStyle = "rgba(255,255,255,.75)"; g.fillRect(x + 4, r * 128 + 116 - l * 0.65, w - 8, l * 0.25); g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(x + w - 4, r * 128 + 116 - l, 4, l); }
+    }
+    g.fillStyle = "#d5dad8"; g.fillRect(0, r * 128 + 116, b, 12); for (let i = 0; i < 14; i++) { g.fillStyle = "#fff6c8"; g.fillRect(i * 74 + 20, r * 128 + 117, 26, 10); }
+  }
+});
+
+// ---------- een map bouwen ----------
+const mat = (o) => new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.05, ...o });
+// Soort blok: [materiaal, meters per herhaling van de textuur]
+const MATERIAAL = {
+  muur: () => [mat({ map: steenDoek() }), 2.4], beton: () => [mat({ map: gevaarDoek() }), 1.1], pallet: () => [mat({ map: kratDoek() }), 1.2],
+  dak: () => [mat({ color: 0x4a5558, metalness: 0.4 }), 0], trap: () => [mat({ color: 0x6d7a7c, metalness: 0.5, roughness: 0.5 }), 0],
+  machine: () => [mat({ color: 0x2f6f62, metalness: 0.4, roughness: 0.5 }), 0], rand: () => [mat({ map: betonDoek("#a3a59c") }), 4],
+  betonmuur: () => [mat({ map: betonDoek("#b1b0a8") }), 3], vloer: () => [mat({ map: betonDoek("#a9aaa4") }), 4], snelbouw: () => [mat({ map: blokkenDoek([186, 176, 158], "#8d877c", 128, 64) }), 2],
+  schuur: () => [mat({ map: planken(["#a33a2b", "#96321f", "#aa4232"], "rgba(40,10,5,.6)") }), 3], schuurdak: () => [mat({ map: planken(["#5d666b", "#667076"], "rgba(20,25,30,.6)"), metalness: 0.3 }), 4],
+  hooi: () => [mat({ map: effen("#d3ab48", "120,80,10", 14000) }), 1.2], huis: () => [mat({ map: effen("#e6d8bb", "120,100,70") }), 4], dakpan: () => [mat({ map: blokkenDoek([170, 82, 56], "#6d3322", 64, 64) }), 2.5],
+  heg: () => [mat({ map: blad("#2f5227", ["#3f6d33", "#4f8140", "#37602d"]) }), 1.6], tuinmuur: () => [mat({ map: steenDoek() }), 2.4],
+  schap: () => [mat({ map: schapDoek() }), 0], plafond: () => [new THREE.MeshBasicMaterial({ map: betonDoek("#c9cbc4") }), 4], pilaar: () => [mat({ color: 0xd8d5c9 }), 0],
+};
+const kast = {};
+const materiaal = (soort) => (kast[soort] ??= MATERIAAL[soort]());
+let containerMats;
+function containers() {
+  if (containerMats) return containerMats;
   const kleuren = { container_blauw: ["#1f5f8f", "KADE 4"], container_rood: ["#a5382a", "SCHIET"], container_oranje: ["#d0691f", "OOST-WEST"], container_groen: ["#3f7a56", "POLDER"], container_wit: ["#c9c8bd", "NOORDZEE"] };
-  const mats = {};
+  containerMats = {};
   for (const [naam, [kleur, tekst]] of Object.entries(kleuren)) {
     const lang = mat({ map: golfplaat(kleur, tekst), metalness: 0.25, roughness: 0.6 });
     const kort = mat({ map: deuren(kleur), metalness: 0.25, roughness: 0.6 });
     const boven = mat({ map: golfplaat(kleur, ""), metalness: 0.25, roughness: 0.6 });
-    mats[naam] = { x: [kort, kort, boven, boven, lang, lang], z: [lang, lang, boven, boven, kort, kort] };
+    containerMats[naam] = { x: [kort, kort, boven, boven, lang, lang], z: [lang, lang, boven, boven, kort, kort] };
   }
-  const steen = mat({ map: steenDoek() }), krat = mat({ map: kratDoek() }), gevaar = mat({ map: gevaarDoek() });
-  const los = {
-    muur: [steen, 2.4], krat: [krat, 0], pallet: [krat, 1.2], beton: [gevaar, 1.1], dak: [mat({ color: 0x4a5558, metalness: 0.4 }), 0],
-    rand: [mat({ map: betonDoek("#a3a59c") }), 4], trap: [mat({ color: 0x6d7a7c, metalness: 0.5, roughness: 0.5 }), 0], machine: [mat({ color: 0x2f6f62, metalness: 0.4, roughness: 0.5 }), 0],
-  };
-  for (const [x, y, z, b, h, d, soort] of blokken) {
-    let m;
-    if (soort === "vat") {
-      m = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, h, 20), mat({ color: x < 0 ? 0x2a74d8 : 0xf0641e, metalness: 0.4, roughness: 0.5 }));
-      for (const k of [-0.2, 0.2]) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.345, 0.02, 6, 20), los.trap[0]); r.rotation.x = Math.PI / 2; r.position.y = k * h; m.add(r); }
-    } else if (mats[soort]) m = new THREE.Mesh(new THREE.BoxGeometry(b, h, d), mats[soort][b > d ? "x" : "z"]);
-    else m = new THREE.Mesh(doosGeo(b, h, d, los[soort][1]), los[soort][0]);
-    m.position.set(x, y + h / 2, z);
-    m.castShadow = m.receiveShadow = true;
-    scene.add(m);
-    if (soort === "machine") {
-      const paneel = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.6, 1.34), mat({ color: 0x1b2a2c })); paneel.position.set(0, 0.4, 0); m.add(paneel);
-      for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.38), new THREE.MeshBasicMaterial({ color: [0xff5a3c, 0xffe07a, 0x8affc0, 0x8affc0][i] })); l.position.set(-0.4 + i * 0.26, 0.5, 0); m.add(l); }
-      const pijp = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.95, 14), los.trap[0]); pijp.position.y = h / 2 + 0.95; m.add(pijp);
+  return containerMats;
+}
+
+// Hoe elke map eruitziet: grond, mist, zon en hoe hoog je de randmuur ziet
+const SFEER = {
+  haven: { grond: () => betonDoek("#8f938c"), tegel: 4, mist: 0xe3d6bb, zon: 3.1, lucht: 1.7, rand: 5, draai: [25, 9.5, 17] },
+  bouwplaats: { grond: () => effen("#b59a6d", "90,65,30"), tegel: 7, mist: 0xe6d3b0, zon: 3.2, lucht: 1.7, rand: 2.6, draai: [27, 11, 19], randMat: () => [mat({ map: planken(["#2f6f9a", "#2f6f9a", "#2f6f9a", "#e9e6da"], "rgba(10,30,40,.35)") }), 6] },
+  boerderij: { grond: gras, tegel: 5, mist: 0xe6dcb8, zon: 3.2, lucht: 1.7, rand: 1.7, draai: [27, 10, 19], randMat: () => [mat({ map: planken(["#8a6438", "#7c5930", "#93703f"], "rgba(30,15,5,.6)") }), 3] },
+  supermarkt: { grond: tegels, tegel: 4, mist: 0xe9ebe2, zon: 1.1, lucht: 2.5, binnen: true, rand: 5, draai: [15, 3.4, 9], randMat: () => [mat({ map: effen("#dfe3d6", "120,130,120") }), 5] },
+  dorp: { grond: () => blokkenDoek([158, 150, 138], "#7a7468", 64, 64), tegel: 4, mist: 0xe3d9c2, zon: 3.1, lucht: 1.75, rand: 3, draai: [40, 15, 26], randMat: () => [mat({ map: steenDoek() }), 2.4] },
+};
+
+export function bouwWereld(id, kaart) {
+  const wereld = new THREE.Group(), sfeer = SFEER[id], [hx, hz] = kaart.half, perMat = new Map(), props = {}, vast = [];
+  wereld.userData = { ...sfeer, half: kaart.half };
+  const doe = (soort, [m, tegel], b, h, d, x, y, z) => { const geo = doosGeo(b, h, d, tegel); geo.translate(x, y + h / 2, z); if (!perMat.has(m)) perMat.set(m, []); perMat.get(m).push({ geo }); };
+  const rand = sfeer.randMat ? (kast["rand_" + id] ??= sfeer.randMat()) : materiaal("rand");
+  kaart.blokken.forEach((blok, nr) => {
+    const [x, y, z, b, h, d, soort] = blok;
+    if (kaart.props[soort]) (props[soort] ??= []).push(blok);
+    else if (isBouwsel(soort)) vast.push(...bouwselDelen(blok, nr >> 1));
+    else if (soort.startsWith("container")) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(b, h, d), containers()[soort][b > d ? "x" : "z"]); m.position.set(x, y + h / 2, z); m.castShadow = m.receiveShadow = true; wereld.add(m);
+    } else if (soort === "rand") doe(soort, rand, b, sfeer.rand, d, x, y, z);
+    else {
+      doe(soort, materiaal(soort), b, h, d, x, y, z);
+      if (soort === "dakpan") {          // schuin dak bovenop de platte plaat
+        const dak = new THREE.CylinderGeometry(0.12, Math.SQRT1_2, 1, 4).toNonIndexed(); dak.rotateY(Math.PI / 4); dak.scale(b, 2.4, d); dak.translate(x, y + h + 1.2, z); dak.computeVertexNormals(); perMat.get(materiaal(soort)[0]).push({ geo: dak });
+      }
     }
+  });
+  for (const [m, delen] of perMat) { const g = new THREE.Mesh(voegSamen(delen), m); g.castShadow = g.receiveShadow = true; wereld.add(g); }
+  if (vast.length) { const g = new THREE.Mesh(voegSamen(vast), propMat); g.castShadow = g.receiveShadow = true; wereld.add(g); }
+  // Alle props van één soort worden in één keer getekend.
+  const M4 = new THREE.Matrix4(), draai = new THREE.Quaternion(), as = new THREE.Vector3(0, 1, 0);
+  for (const [soort, plekken] of Object.entries(props)) {
+    const maat = kaart.props[soort].maat, g = new THREE.InstancedMesh(propVorm(soort), propMat, plekken.length);
+    plekken.forEach(([x, y, z, b, h, d, , k = 0], i) => {
+      const [bb, dd] = k % 2 ? [d, b] : [b, d];
+      g.setMatrixAt(i, M4.compose(new THREE.Vector3(x, y, z), draai.setFromAxisAngle(as, k * Math.PI / 2), new THREE.Vector3(bb / maat[0], h / maat[1], dd / maat[2])));
+    });
+    g.castShadow = g.receiveShadow = true; wereld.add(g);
   }
-  // grond met vakken en belijning
-  const grond = new THREE.Mesh(new THREE.PlaneGeometry(49, 33), mat({ map: beton }));
-  beton.repeat.set(12, 8); grond.rotation.x = -Math.PI / 2; grond.receiveShadow = true; scene.add(grond);
-  const lijn = (x, z, b, d, kleur) => { const l = new THREE.Mesh(new THREE.PlaneGeometry(b, d), mat({ color: kleur, transparent: true, opacity: 0.75, polygonOffset: true, polygonOffsetFactor: -2 })); l.rotation.x = -Math.PI / 2; l.position.set(x, 0.008, z); l.receiveShadow = true; scene.add(l); };
-  for (const k of [-1, 1]) {
-    lijn(k * 19.6, 0, 0.14, 31, TEAMKLEUR[k < 0 ? 0 : 1]);
-    lijn(k * 7, k * 8, 12, 0.14, 0xe8e4d2); lijn(k * 7, -k * 8, 12, 0.14, 0xe8e4d2);
+  const map = sfeer.grond(); map.repeat.set((2 * hx + 1) / sfeer.tegel, (2 * hz + 1) / sfeer.tegel);
+  const grond = new THREE.Mesh(new THREE.PlaneGeometry(2 * hx + 1, 2 * hz + 1), mat({ map })); grond.rotation.x = -Math.PI / 2; grond.receiveShadow = true; wereld.add(grond);
+  INRICHTING[id](wereld, hx, hz);
+  return wereld;
+}
+
+function vlak(wereld, x, z, b, d, m, y = 0.008) { const l = new THREE.Mesh(doosGeo(b, 0.001, d, m.map ? 4 : 0), m); l.position.set(x, y, z); l.receiveShadow = true; wereld.add(l); }
+function samen(wereld, maak) { wereld.add(new THREE.Mesh(voegSamen(teken(maak)), propMat)); }
+function omgeving(wereld, map, tegel) { map.repeat.set(700 / tegel, 700 / tegel); const g = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), mat({ map })); g.rotation.x = -Math.PI / 2; g.position.y = -0.06; wereld.add(g); }
+function willekeurig(n) { return () => (n = (n * 16807) % 2147483647) / 2147483647; }
+const bomen = (T, t, n, binnen, buiten) => {       // bomen in een ring om de map
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.283 + t() * 0.1, r = binnen + t() * (buiten - binnen), x = Math.cos(a) * r * 1.25, z = Math.sin(a) * r, s = 1 + t() * 0.8;
+    T.C(0x6b4a2c, 0.25 * s, 0.4 * s, 4 * s, x, 2 * s, z, 0, 0, 0, 7); T.B([0x4f7f3c, 0x5b8f45, 0x6b8f3f][i % 3], 2.2 * s, x, 4.6 * s, z, 1, 8); T.B(0x5b8f45, 1.5 * s, x + s, 5.8 * s, z + 0.6 * s, 1, 7);
   }
-  // lampen in de loods
-  for (const x of [-4.2, 4.2]) {
-    const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.25), new THREE.MeshBasicMaterial({ color: 0xfff2cf })); lamp.position.set(x, 3.9, 0); scene.add(lamp);
-    const p = new THREE.PointLight(0xffe2ae, 28, 11, 1.8); p.position.set(x, 3.5, 0); scene.add(p);
+};
+const INRICHTING = {
+  haven(wereld) {
+    const steel = materiaal("trap")[0], lijn = (x, z, b, d, kleur) => vlak(wereld, x, z, b, d, mat({ color: kleur, transparent: true, opacity: 0.75 }));
+    for (const k of [-1, 1]) { lijn(k * 19.6, 0, 0.14, 31, TEAMKLEUR[k < 0 ? 0 : 1]); lijn(k * 7, k * 8, 12, 0.14, 0xe8e4d2); lijn(k * 7, -k * 8, 12, 0.14, 0xe8e4d2); }
+    // machine in de loods
+    const paneel = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.6, 1.34), mat({ color: 0x1b2a2c })); paneel.position.set(0, 1.45, 0); wereld.add(paneel);
+    for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 1.38), new THREE.MeshBasicMaterial({ color: [0xff5a3c, 0xffe07a, 0x8affc0, 0x8affc0][i] })); l.position.set(-0.4 + i * 0.26, 1.55, 0); wereld.add(l); }
+    const pijp = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.95, 14), steel); pijp.position.y = 3.05; wereld.add(pijp);
+    lampen(wereld, [[-4.2, 0], [4.2, 0]], 3.9);
+    decor(wereld, containers(), mat);
+  },
+  bouwplaats(wereld) {
+    lampen(wereld, [[-3.8, -2.4], [3.8, 2.4]], 2.95, 14);
+    omgeving(wereld, effen("#a99266", "80,60,30"), 9);
+    const t = willekeurig(5);
+    samen(wereld, (T) => {
+      for (let i = 0; i < 26; i++) {       // flats en kantoren in de verte
+        const a = i / 26 * 6.283, r = 62 + t() * 50, x = Math.cos(a) * r * 1.2, z = Math.sin(a) * r, b = 10 + t() * 12, h = 10 + t() * 26, k = [0xc9bfa9, 0xa8b0ad, 0xb98a6d, 0xd8d2c2][i % 4];
+        T.D(k, b, h, b, x, h / 2, z); for (let y = 2.5; y < h - 1; y += 3.2) T.D(0x4b626b, b + 0.1, 1.3, b + 0.1, x, y, z);
+      }
+      for (const [x, z, h] of [[-44, 34, 34], [50, -36, 40]]) { T.D(0xf0b520, 1.8, h, 1.8, x, h / 2, z); T.D(0xf0b520, 44, 1.4, 1.4, x + 10, h, z); T.D(0x2b3236, 4, 3, 2, x - 10, h - 0.6, z); T.D(0x2b3236, 0.15, 14, 0.15, x + 24, h - 7, z); }
+    });
+  },
+  boerderij(wereld) {
+    lampen(wereld, [[-3.6, 0], [3.6, 0]], 4.1, 22);
+    const aarde = mat({ map: effen("#9a7a4e", "70,45,20") });
+    vlak(wereld, 0, 0, 13.7, 9.3, aarde); for (const k of [-1, 1]) { vlak(wereld, k * 16, k * -0.8, 18, 3, aarde); vlak(wereld, k * -15, k * 11, 7.6, 5.6, aarde); }
+    omgeving(wereld, gras(), 6);
+    const t = willekeurig(11);
+    samen(wereld, (T) => {
+      bomen(T, t, 46, 36, 80);
+      for (let i = 0; i < 10; i++) T.D([0xd9b24c, 0x8fae3a, 0x9a7a4e][i % 3], 34, 0.1, 16, -90 + i * 20, 0, (i % 2 ? 1 : -1) * (55 + t() * 14));
+      // molen en woonhuis
+      T.C(0xe6e0d0, 2.2, 3.4, 11, -30, 5.5, -40, 0, 0, 0, 10); T.C(0x6d3322, 0.4, 2.5, 2.6, -30, 12.3, -40, 0, 0, 0, 10); for (const r of [0.5, 2.07]) T.D(0x8a6438, 15, 0.9, 0.12, -30, 11, -36.8, 0, 0, r);
+      T.D(0xe6d8bb, 12, 5, 8, 32, 2.5, -38); T.C(0xaa5238, 0.3, 9, 4, 32, 7, -38, 0, Math.PI / 4, 0, 4);
+    });
+  },
+  supermarkt(wereld, hx, hz) {
+    const licht = new THREE.MeshBasicMaterial({ color: 0xfffdf0 });
+    const delen = []; for (let x = -hx + 6; x < hx; x += 9) for (let z = -hz + 4; z < hz; z += 6) { const g = new THREE.BoxGeometry(2.4, 0.06, 0.5); g.translate(x, 4.36, z); delen.push({ geo: g }); }
+    wereld.add(new THREE.Mesh(voegSamen(delen), licht));
+    samen(wereld, (T) => {      // hangborden boven de gangpaden en een gekleurde band op de muur
+      for (const s of [-1, 1]) { T.D(0x3f7f45, 2 * hx, 0.5, 0.04, 0, 3.6, s * (hz - 0.03)); T.D(0x3f7f45, 0.04, 0.5, 2 * hz, s * (hx - 0.03), 3.6, 0); [[-10.6, -9, 0xc93a28], [-10.6, -5, 0xf0b520], [-11.6, 6, 0x2a66a8], [-5.4, 9, 0x3f7f45]].forEach(([x, z, k]) => { T.D(k, 1.8, 0.5, 0.06, x * s, 3.4, z * s); T.D(0xeae6da, 1.2, 0.12, 0.08, x * s, 3.4, z * s); for (const q of [-0.7, 0.7]) T.D(0x8d979b, 0.02, 0.8, 0.02, x * s + q, 4, z * s); }); }
+    });
+  },
+  dorp(wereld, hx, hz) {
+    const weg = mat({ map: effen("#6c6f6d", "30,32,32") }), groen = mat({ map: gras() }), hout = mat({ map: planken(["#a37c4c", "#96703f"], "rgba(50,30,10,.6)") }), wit = mat({ color: 0xe8e4d2 });
+    for (const k of [-1, 1]) {
+      vlak(wereld, k * -30, k * -18, 28, 20, groen); vlak(wereld, k * -29, k * 17, 30, 21, groen); vlak(wereld, k * -11, k * -21, 11, 14, groen); vlak(wereld, k * -11, k * 20.5, 12, 15, groen);
+      vlak(wereld, k * -29, k * 1.6, 30, 6, weg, 0.012); for (let i = 0; i < 6; i++) vlak(wereld, k * (-17 - i * 4.6), k * 1.6, 2, 0.16, wit, 0.018);
+      for (const [x, z, b, d] of [[-29, -18, 10.7, 8.7], [-28, 17, 9.7, 8.7], [-12, -20, 9.7, 8.7], [-12, 19, 8.7, 8.7]]) vlak(wereld, k * x, k * z, b, d, hout, 0.02);
+    }
+    omgeving(wereld, gras(), 6);
+    const t = willekeurig(17);
+    samen(wereld, (T) => {
+      bomen(T, t, 50, 48, 95);
+      for (let i = 0; i < 18; i++) {       // huizen en een kerk buiten de muur
+        const kant = i % 2 ? 1 : -1, x = -48 + Math.floor(i / 2) * 12, z = kant * (37 + t() * 4), h = 4 + t() * 2;
+        T.D([0xe6d8bb, 0xa8523a, 0xd9c6b0, 0xc9bfa9][i % 4], 9, h, 7, x, h / 2, z); T.C([0xaa5238, 0x5d4a44][i % 2], 0.3, 7, 3.4, x, h + 1.7, z, 0, Math.PI / 4, 0, 4); for (const q of [-2.5, 0, 2.5]) T.D(0x2c4650, 1.1, 1.3, 7.1, x + q, h * 0.6, z);
+      }
+      T.D(0xb39a7a, 7, 22, 7, 14, 11, -52); T.C(0x4b5a60, 0.1, 5.4, 13, 14, 28.5, -52, 0, Math.PI / 4, 0, 4); T.D(0xeae6da, 3, 3, 7.2, 14, 18, -52);
+    });
+  },
+};
+function lampen(wereld, plekken, y, kracht = 28) {
+  for (const [x, z] of plekken) {
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.08, 0.25), new THREE.MeshBasicMaterial({ color: 0xfff2cf })); lamp.position.set(x, y, z); wereld.add(lamp);
+    const p = new THREE.PointLight(0xffe2ae, kracht, 11, 1.8); p.position.set(x, y - 0.4, z); wereld.add(p);
   }
-  decor(scene, mats, mat);
 }
 
 function decor(scene, mats, mat) {

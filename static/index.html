@@ -12,7 +12,7 @@
 
 <!-- HOOFDMENU -->
 <main id="menu" class="scherm">
-  <header><h1>Call of <br>Schiet</h1><p>Team Deathmatch en Infected in de haven</p></header>
+  <header><h1>Call of <br>Schiet</h1><p>Team Deathmatch, Infected en Prophunt op vijf maps</p></header>
   <section class="spelen">
     <label for="naam">Jouw naam</label>
     <input id="naam" maxlength="14" autocomplete="off" placeholder="Typ je naam">
@@ -42,12 +42,15 @@
   </section>
   <section class="opties">
     <h2>Instellingen <small id="wiemag"></small></h2>
-    <label>Spelmodus <select id="o_modus"><option value="tdm">Team Deathmatch</option><option value="infected">Infected</option></select></label>
-    <label>Speeltijd <select id="o_minuten"><option value="3">3 minuten</option><option value="5">5 minuten</option><option value="8">8 minuten</option><option value="10">10 minuten</option><option value="15">15 minuten</option><option value="20">20 minuten</option></select></label>
+    <label>Spelmodus <select id="o_modus"><option value="tdm">Team Deathmatch</option><option value="infected">Infected</option><option value="prophunt">Prophunt</option></select></label>
+    <label>Map <select id="o_kaart"></select></label>
+    <label id="l_rondes">Aantal rondes <select id="o_rondes"><option value="2">2 rondes</option><option value="4">4 rondes</option><option value="6">6 rondes</option></select></label>
+    <label><span id="t_minuten">Speeltijd</span> <select id="o_minuten"><option value="2">2 minuten</option><option value="3">3 minuten</option><option value="5">5 minuten</option><option value="8">8 minuten</option><option value="10">10 minuten</option><option value="15">15 minuten</option><option value="20">20 minuten</option></select></label>
     <label id="l_doel">Punten om te winnen <select id="o_doel"><option value="10">10 kills</option><option value="20">20 kills</option><option value="30">30 kills</option><option value="40">40 kills</option><option value="50">50 kills</option><option value="75">75 kills</option><option value="100">100 kills</option></select></label>
     <label>Aanvullen met bots <select id="o_bots"><option value="0">Geen bots</option><option value="1">tot 1 per team</option><option value="2">tot 2 per team</option><option value="3">tot 3 per team</option><option value="4">tot 4 per team</option></select></label>
     <label>Niveau van bots <select id="o_niveau"><option>makkelijk</option><option>normaal</option><option>moeilijk</option></select></label>
     <p id="modusuitleg"></p>
+    <p id="kaartuitleg"></p>
   </section>
   <section class="knoppen"><button id="start" class="groot">Start potje</button><button id="anderteam">Wissel van team</button><button id="andereclass">Verander class</button><button class="verlaat stil">Verlaat lobby</button><p id="wachttekst"></p></section>
 </main>
@@ -57,6 +60,7 @@
   <div id="kijker"></div>
   <div id="kruis"><i></i><i></i><i></i><i></i></div>
   <div id="raakkruis"><i></i><i></i><i></i><i></i></div>
+  <div id="zwart" hidden><p>De props verstoppen zich</p><b id="zwarttel"></b><span>Je mag zo gaan zoeken</span></div>
   <div id="pijn"></div><div id="wit"></div><div id="richting"></div>
   <canvas id="kaart" width="190" height="190"></canvas>
   <div id="stand"><b class="blauw" id="s0">0</b><span id="klok">0:00</span><b class="oranje" id="s1">0</b><small id="stand_doel"></small></div>
@@ -66,6 +70,7 @@
   <div id="hp"><span id="hpgetal">100</span><div><i id="hpbalk"></i></div></div>
   <div id="wapen"><span id="wapennaam"></span><b id="mag"></b><span id="reserve"></span><small id="granaten"></small></div>
 </div>
+<div id="props" hidden><p id="propnaam"></p><div id="propkeuze"></div></div>
 <!-- KNOPPEN VOOR TELEFOON EN TABLET -->
 <div id="duim">
   <div id="zone_loop"><div id="stick"><i></i></div></div>
@@ -78,6 +83,9 @@
   <button id="k_herlaad">Herlaad</button>
   <button id="k_wissel">Wissel</button>
   <button id="k_werp">Granaat</button>
+  <button id="k_vast">Zet vast</button>
+  <button id="k_fluit">Fluit</button>
+  <button id="k_verander">Verander</button>
   <button id="k_menu">Menu</button>
   <button id="k_stand">Stand</button>
 </div>
@@ -87,10 +95,14 @@
   <section>
     <button id="verder" class="groot">Klik om te spelen</button>
     <ul class="duimuitleg"><li>Linkerduim: lopen. Duw helemaal naar voren om te rennen.</li><li>Rechterduim: vegen om te kijken.</li><li>Vuur: vasthouden om te schieten. Je kunt ondertussen vegen om te mikken.</li><li>Richt, Buk en Wissel: één keer tikken.</li></ul>
+    <details class="propuitleg"><summary>Besturing als prop (Prophunt)</summary><dl class="pt"><dt>Muiswiel of 1 t/m 0</dt><dd>prop kiezen</dd><dt>E</dt><dd>veranderen (3 keer)</dd><dt>Q of rechtermuis</dt><dd>vastzetten en loslaten</dd><dt>F</dt><dd>fluiten</dd><dt>G</dt><dd>flashbang gooien</dd></dl><dl class="pp"><dt>Pijl links en rechts</dt><dd>prop kiezen</dd><dt>Driehoek</dt><dd>veranderen (3 keer)</dd><dt>L2</dt><dd>vastzetten en loslaten</dd><dt>R2</dt><dd>fluiten</dd><dt>R1 of L1</dt><dd>flashbang gooien</dd></dl><p class="pd">Tik onderin op een prop en dan op Verander. Met Zet vast blijft je prop stil staan terwijl je rondkijkt. Met Fluit lok je de hunters.</p></details>
+    <p class="padtip">Liever een controller? Koppel hem via bluetooth en druk op een knop.</p>
+    <dl class="paduitleg"><dt>Linkerstick</dt><dd>lopen</dd><dt>L3 (stick indrukken)</dt><dd>rennen</dd><dt>Rechterstick</dt><dd>kijken</dd><dt>R2</dt><dd>schieten</dd><dt>L2</dt><dd>richten</dd><dt>Kruis</dt><dd>springen</dd><dt>Rondje</dt><dd>bukken</dd><dt>Vierkant</dt><dd>herladen</dd><dt>Driehoek</dt><dd>wapen wisselen</dd><dt>R1 of L1</dt><dd>granaat of flashbang</dd><dt>Pijl omhoog</dt><dd>scorebord</dd><dt>Options</dt><dd>dit menu</dd></dl>
     <dl><dt>W A S D</dt><dd>lopen</dd><dt>Muis</dt><dd>kijken en schieten</dd><dt>Rechtermuis</dt><dd>richten</dd><dt>Shift</dt><dd>rennen</dd><dt>Spatie</dt><dd>springen</dd><dt>C</dt><dd>bukken</dd><dt>R</dt><dd>herladen</dd><dt>1, 2, wiel</dt><dd>wapen wisselen</dd><dt>G</dt><dd>granaat of flashbang gooien</dd><dt>Tab</dt><dd>scorebord</dd><dt>Esc</dt><dd>dit menu</dd></dl>
   </section>
   <section>
     <label>Gevoeligheid (muis of vegen) <input type="range" id="gevoelig" min="0.2" max="3" step="0.05"></label>
+    <label>Gevoeligheid controller <input type="range" id="padgevoel" min="0.2" max="3" step="0.05"></label>
     <label>Volume <input type="range" id="volume" min="0" max="1" step="0.05"></label>
     <label>Kijkhoek <input type="range" id="fov" min="65" max="100" step="1"></label>
     <label class="vink"><input type="checkbox" id="mooi"> Mooie schaduwen (uitzetten als het hapert)</label>

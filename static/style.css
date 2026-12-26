@@ -70,7 +70,7 @@ input[type=range]{width:100%;accent-color:var(--oranje);height:30px}
 .team li span{font-weight:500;font-size:16px}
 .team li.leeg{font-weight:500;opacity:.75}
 .team li.ik b{text-decoration:underline;text-underline-offset:4px}
-.opties{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 14px;padding:16px 24px}
+.opties{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 14px;padding:16px 24px}
 .opties h2,.opties p{grid-column:1/-1}.opties h2 small{font:500 15px Barlow,Arial,sans-serif;margin-left:8px}.opties p{font-size:15px;color:#d3e2e0}
 .opties select{margin-top:4px}.opties select:disabled{opacity:.75}
 .knoppen{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -181,3 +181,43 @@ dialog{padding:14px}
 }
 @media(max-width:760px){.opties{grid-template-columns:1fr 1fr;padding:14px}.uitnodigen{gap:12px;padding:14px}#lobby .knoppen{padding:12px 14px}.team li{display:block;font-size:16px}.team li span{display:block;font-size:13px}#menu{padding-top:max(16px,env(safe-area-inset-top))}.extra{grid-template-columns:1fr}.wapens{grid-template-columns:1fr 1fr}}
 .aanraak #lobby .knoppen{position:sticky;bottom:0;background:var(--petrol);padding-bottom:max(12px,env(safe-area-inset-bottom))}
+
+/* ---------- controller ---------- */
+.padkeuze{outline:4px solid #fff!important;outline-offset:3px;box-shadow:0 0 0 3px var(--diep)}
+.aanraak.potje.pad #duim{opacity:0;pointer-events:none}
+#pauze .paduitleg,.pad #pauze dl,.pad .duimuitleg,.pad .padtip{display:none}
+.pad #pauze .paduitleg{display:grid}
+.padtip{font-size:15px;color:#d3e2e0}
+.aanraak.pad #lobby .knoppen{position:static}
+
+/* ---------- Prophunt ---------- */
+#zwart{position:absolute;inset:0;background:var(--diep);display:grid;place-content:center;text-align:center;gap:6px;font-weight:700;font-size:20px}
+#zwart p{font:800 clamp(30px,4.4vw,60px)/1 Stencil,Impact,sans-serif}#zwart b{font:800 clamp(70px,14vh,150px)/1 Stencil,Impact,sans-serif;color:var(--oranje)}
+#hud:has(#zwart:not([hidden])) :is(#midden,#kaart,#wapen,#hp,#kruis){visibility:hidden}
+#props{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);text-align:center;pointer-events:none}
+.potje:has(#pauze:not([hidden])) #props,.potje:has(#scorebord:not([hidden])) #props,.kijkmee #props{display:none}
+#propnaam{font-weight:700;text-shadow:0 1px 4px #000,0 0 8px #000a;margin-bottom:6px}
+#propkeuze{display:grid;grid-template-columns:repeat(10,58px);gap:4px;justify-content:center}
+#propkeuze button{position:relative;min-height:0;height:58px;padding:2px;background:#07282fb0;border:3px solid transparent;pointer-events:none}
+#propkeuze img{width:100%;height:100%;object-fit:contain;display:block}
+#propkeuze i{position:absolute;left:4px;top:1px;font:700 12px Barlow,sans-serif}
+#propkeuze .nu{background:var(--wit);color:var(--diep)}
+#propkeuze .gekozen{border-color:var(--oranje)}
+.prop #kruis{display:none}
+.prop #granaten{white-space:pre-line}.prop #mag{font-size:24px;line-height:1.3}
+.kijkmee #hp,.kijkmee #kruis,.kijkmee #duim button:not(#k_menu,#k_stand){display:none}
+.propuitleg summary{cursor:pointer;font-weight:700}.propuitleg .pp,.propuitleg .pd{display:none!important}
+.pad .propuitleg .pp{display:grid!important}.pad .propuitleg .pt{display:none!important}
+.aanraak:not(.pad) .propuitleg .pd{display:block!important}
+#k_vast,#k_fluit,#k_verander{display:none}
+.prop #duim :is(#k_vuur,#k_vuur2,#k_richt,#k_buk,#k_herlaad,#k_wissel){display:none}
+.prop #duim :is(#k_vast,#k_fluit,#k_verander){display:block}
+#duim #k_vast{--r:26px;--b:58px;width:88px;height:88px;font-size:17px;background:#f0641eb8}
+#k_fluit{--r:126px;--b:98px}#duim #k_verander{--r:52px;--b:160px;width:76px;height:50px;border-radius:25px}
+.aanraak.prop:not(.pad) #duim{z-index:0}
+.aanraak #props{left:44%;bottom:calc(6px + env(safe-area-inset-bottom));z-index:1}.aanraak #propnaam{font-size:12px;margin-bottom:3px;white-space:nowrap}
+.aanraak #propkeuze{grid-template-columns:repeat(10,min(38px,calc((100vw - 300px)/10)));gap:2px}.aanraak #propkeuze button{height:42px;padding:1px;pointer-events:auto;touch-action:none;border-width:2px}.aanraak #propkeuze i{display:none}
+.aanraak.prop.pad #wapen,.aanraak.kijkmee #wapen{left:auto;right:calc(14px + env(safe-area-inset-right));text-align:right}.aanraak.prop.pad #granaten{font-size:14px}.aanraak.prop #mag{font-size:18px}
+.aanraak.prop:not(.pad) #wapen{display:none}
+.aanraak.prop #hp{left:calc(10px + env(safe-area-inset-left));bottom:auto;top:128px;transform:none;width:112px}
+.prop #hp{width:104px}
