@@ -36,14 +36,20 @@ is iemand op de andere verdieping. Elke map heeft 10 eigen props.
 
 ## Besturing
 WASD lopen, muis kijken en schieten, rechtermuis richten, Shift rennen, spatie springen, C bukken,
-R herladen, 1/2 wapen wisselen, muiswiel of E tijdens het richten met een sniper: 1x of 2x zoom, G granaat of flashbang, Tab scorebord, Esc menu.
+R herladen, 1/2 wapen wisselen, muiswiel of E tijdens het richten met een sniper: 1x of 2x zoom, G granaat, flashbang of claymore, Tab scorebord, Esc menu.
 
 4 drone starten en 5 granaatwerper pakken, als je ze verdiend hebt. Zijn al je kogels op, dan krijg je een mes.
 
 Als prop: muiswiel of 1 t/m 0 prop kiezen, E veranderen, Q of rechtermuis vastzetten, F fluiten, G flashbang.
 
 ## Je class
-Kies in het menu een hoofdwapen, een pistool, een granaat of flashbang, een perk en een skin.
+Kies in het menu een hoofdwapen, een pistool, een granaat, flashbang of claymore, een perk en een skin.
+
+### Claymore
+Een mijn die je voor je voeten neerzet. Na 1 seconde werkt hij: loopt een vijand aan de voorkant langs, dan klikt en knalt hij.
+De twee lichtstralen laten zien waar hij afgaat. Aan de achterkant is het veilig.
+Je krijgt er één per leven en hij blijft liggen als je doodgaat. Er liggen er hooguit 2 van jou tegelijk.
+Vijanden kunnen hem kapotschieten; dan knalt hij meteen. Bots zetten er geen neer en letten er niet op.
 
 ### Opzetstukken
 Elk wapen heeft één vizier en daarnaast maximaal 2 opzetstukken. Het spel onthoudt je keuze per wapen.
@@ -59,8 +65,8 @@ Opzetstukken werken niet in Gun Game: daar heeft iedereen dezelfde wapens. Bots 
 ### Perks
 Je hebt één perk tegelijk, en wisselen telt vanaf je volgende leven:
 - **Snelle handen**: je herlaadt 40% sneller.
-- **Extra granaat**: je krijgt één granaat of flashbang extra.
-- **Bomvest**: je krijgt de helft minder schade van granaten, de drone en de granaatwerper.
+- **Extra granaat**: je krijgt één granaat, flashbang of claymore extra.
+- **Bomvest**: je krijgt de helft minder schade van granaten, claymores, de drone en de granaatwerper.
 - **Zonnebril**: een flashbang doet je niks.
 
 Perks werken in Team Deathmatch en Infected, niet in Gun Game en Prophunt. Bots hebben geen perk.
@@ -73,7 +79,7 @@ rechts vegen om te kijken. Een `Menu`-knop rechtsboven opent de instellingen.
 ## Met een controller
 Koppel je PS4- of PS5-controller via bluetooth met je telefoon of computer en druk in het spel op een knop.
 Linkerstick lopen, L3 rennen, rechterstick kijken, R2 schieten, L2 richten, kruis springen, rondje bukken,
-vierkant herladen, driehoek wapen wisselen, R1 of L1 granaat, pijl omhoog scorebord, Options menu.
+vierkant herladen, driehoek wapen wisselen, R1 of L1 granaat, flashbang of claymore, pijl omhoog scorebord, Options menu.
 In de menu's kies je met de pijltjes en kruis. Met L1 en R1 blader je door de wapensoorten.
 L3 tijdens het richten met een sniper: 1x of 2x zoom. Pijl links start je drone, pijl rechts pakt je granaatwerper.
 Als prop: pijl links en rechts prop kiezen, driehoek veranderen, L2 vastzetten, R2 fluiten, R1 flashbang.

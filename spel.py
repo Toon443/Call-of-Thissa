@@ -41,6 +41,13 @@ FLASH_STRAAL = 22.0
 FLASH_DUUR = 4.2          # seconden blind als hij vlak voor je neus afgaat
 GRANAAT_STRAAL = 6.0
 GRANAAT_SCHADE = 130
+CLAYMORE_BEREIK = 2.6      # zo dichtbij moet een vijand komen (staat ook in static/modellen.js, voor de lichtstralen)
+CLAYMORE_HOEK = 60         # graden links en rechts van de voorkant
+CLAYMORE_SCHERP = 1.0      # seconden na het neerzetten voordat hij werkt
+CLAYMORE_KLIK = 0.25       # seconden tussen de klik en de knal
+CLAYMORE_STRAAL = 6.0
+CLAYMORE_SCHADE = 200
+CLAYMORE_MAX = 2           # zoveel van jouw claymores mogen er tegelijk liggen
 WERPER_SNELHEID = 32.0    # hoe hard een granaat uit de granaatwerper vliegt (meter per seconde)
 DRONE_STRAAL = 6.0
 DRONE_SCHADE = 170
@@ -185,6 +192,7 @@ class Lobby:
         self.fase_tot = 0
         self.score = [0, 0]
         self.granaten = {}
+        self.claymores = {}
         self.drones = {}             # id van de bestuurder -> drone
         self.volgnummer = 0
         self.route_vrij = True
@@ -218,6 +226,7 @@ class Lobby:
         self.stuur_lobby()
         if self.fase in ("aftellen", "bezig"):
             speler.stuur({"t": "start"})
+            speler.stuur(self.claymore_bericht())
             # Nam je de plek van een levende prop-bot over? Dan leef jij verder.
             if self.mag_spawnen(speler, time.perf_counter()) or len(self.levende_props()) < props_over:
                 self.spawn(speler, time.perf_counter())
@@ -225,6 +234,7 @@ class Lobby:
     def eruit(self, speler):
         self.spelers.pop(speler.id, None)
         self.drones.pop(speler.id, None)
+        self.claymores_weg(speler)
         speler.lobby = None
         speler.leeft = False
         mensen = self.mensen()
@@ -311,7 +321,7 @@ class Lobby:
             return "Beide teams hebben minstens één speler nodig. Zet bots aan of wacht op een vriend."
         nu = time.perf_counter()
         self.score = [0, 0]
-        self.granaten, self.drones = {}, {}
+        self.granaten, self.drones, self.claymores = {}, {}, {}
         self.fase, self.fase_tot = "aftellen", nu + AFTELLEN
         self.ronde, self.prop_team, self.verstop_tot, self.gefloten = 1, 0, 0, None
         for s in self.spelers.values():
@@ -481,6 +491,7 @@ class Lobby:
             # De eerste besmette houdt zijn pistool zolang hij alleen is.
             s.wapens = ["mes", s.uitrusting["pistool"] if len(self.besmetten()) == 1 else "mes"]
             s.granaten = 0
+            self.claymores_weg(s)             # anders werkt je oude claymore ineens tegen de overlevers
         elif self.is_prop(s):                 # props hebben geen wapen, wel flashbangs
             s.wapens, s.werp = ["mes", "mes"], "flash"
             s.granaten = WERPWAPENS["flash"]["aantal"]
@@ -647,7 +658,7 @@ class Lobby:
             self.stuur({"t": "schot", "id": s.id, "w": "werper", "o": [round(v, 2) for v in o], "e": []}, behalve=s)
             self.kogels_op(s)
             return
-        einden, schade, drones = [], {}, set()
+        einden, schade, drones, mijnen = [], {}, set(), []
         plekken = [(v, v.plek_op(tijd)) for v in self.vijanden(s)]
         for d in richtingen:
             afstand = self.wereld.straal_wereld(o, d, wapen.get("bereik", 120))
@@ -669,6 +680,14 @@ class Lobby:
                 if t is not None and t < afstand and drone["van"].team != s.team:
                     afstand, geraakt = t, None
                     drones.add(drone["van"].id)
+            mijn = None
+            for c in self.claymores.values():
+                x, y, z = c["p"]
+                t = wereld.straal_doos(o, d, (x - 0.18, y, z - 0.18, x + 0.18, y + 0.32, z + 0.18))
+                if t is not None and t < afstand and self.vijand_van(c["van"], s):
+                    afstand, geraakt, mijn = t, None, c
+            if mijn:
+                mijnen.append(mijn)
             if not mes:
                 einden.append([round(o[i] + d[i] * afstand, 2) for i in range(3)])
             if geraakt:
@@ -683,6 +702,8 @@ class Lobby:
             self.doe_schade(self.spelers[vid], punten, s, wapen_id, hoofd, nu)
         for vid in drones:
             self.drone_weg(vid)
+        for c in mijnen:                         # kapotgeschoten: hij knalt meteen
+            c["om"] = nu
         self.kogels_op(s)
 
     @staticmethod
@@ -853,6 +874,9 @@ class Lobby:
         if (self.fase != "bezig" or not s.leeft or s.granaten <= 0 or s.id in self.drones or len(d) != 3
                 or not all(math.isfinite(v) for v in d)):
             return
+        if s.werp == "claymore":
+            self.zet_claymore(s, nu)
+            return
         lengte = math.sqrt(sum(v * v for v in d)) or 1
         s.granaten -= 1
         s.schild_tot = 0
@@ -893,12 +917,84 @@ class Lobby:
             else:
                 self.ontplof(p, g["van"], nu, g["soort"])
 
+    # ---------- claymores ----------
+    def claymore_plek(self, s):
+        """Een vrije plek op de grond vlak voor je voeten, of None als het niet past."""
+        w = self.wereld
+        for ver in (0.8, 0.5, 0.25):
+            x, z = s.x - math.sin(s.yaw) * ver, s.z - math.cos(s.yaw) * ver
+            y = w.bodem(x, z, s.y, 0.1)
+            if (abs(y - s.y) < 0.6 and abs(x) < w.half_x and abs(z) < w.half_z
+                    and not w.in_blok(x, y + 0.02, z, 0.15, 0.3) and w.vrij_zicht(s.oog(), (x, y + 0.2, z))):
+                return (x, y, z)
+        return None
+
+    def zet_claymore(self, s, nu):
+        plek = self.claymore_plek(s)
+        if plek is None:
+            s.stuur({"t": "fout", "tekst": "Hier past je claymore niet. Ga op een vrij stuk grond staan."})
+            return
+        s.granaten -= 1
+        s.schild_tot = 0
+        eigen = [cid for cid, c in self.claymores.items() if c["van"] is s]
+        if len(eigen) >= CLAYMORE_MAX:                     # te veel? Dan verdwijnt je oudste
+            del self.claymores[eigen[0]]
+        self.volgnummer += 1
+        self.claymores[self.volgnummer] = {"p": plek, "yaw": s.yaw, "van": s, "scherp": nu + CLAYMORE_SCHERP, "om": None}
+        s.stuur({"t": "granaten", "aantal": s.granaten})
+        self.stuur(self.claymore_bericht())
+
+    def claymore_bericht(self):
+        """Claymores liggen stil, dus de lijst gaat alleen rond als er iets verandert."""
+        return {"t": "claymores", "c": [[cid] + [round(v, 2) for v in c["p"]] + [round(c["yaw"], 2), c["van"].id]
+                                        for cid, c in self.claymores.items()]}
+
+    def claymores_weg(self, s):
+        """Haal alle claymores van deze speler weg, zonder knal."""
+        over = {cid: c for cid, c in self.claymores.items() if c["van"] is not s}
+        if len(over) < len(self.claymores):
+            self.claymores = over
+            self.stuur(self.claymore_bericht())
+
+    def voor_claymore(self, c, s, hoek):
+        """Staat deze speler aan de voorkant, binnen 'hoek' graden?"""
+        dx, dz = s.x - c["p"][0], s.z - c["p"][2]
+        recht = -math.sin(c["yaw"]) * dx - math.cos(c["yaw"]) * dz
+        return recht >= math.cos(math.radians(hoek)) * math.hypot(dx, dz)
+
+    def claymores_stap(self, nu):
+        for cid, c in list(self.claymores.items()):
+            if cid not in self.claymores:                  # net weggehaald door een andere knal
+                continue
+            x, y, z = c["p"]
+            midden = (x, y + 0.2, z)
+            if c["om"] is None and nu >= c["scherp"]:
+                for v in self.vijanden(c["van"]):
+                    if (math.hypot(v.x - x, v.z - z) < CLAYMORE_BEREIK and abs(v.y - y) < 1.2 and nu >= v.schild_tot
+                            and self.voor_claymore(c, v, CLAYMORE_HOEK)
+                            and self.wereld.vrij_zicht(midden, (v.x, v.y + v.hoogte() * 0.6, v.z))):
+                        c["om"] = nu + CLAYMORE_KLIK
+                        self.stuur({"t": "claymore_klik", "p": [round(p, 2) for p in midden]})
+                        break
+            if c["om"] is None or nu < c["om"]:
+                continue
+            del self.claymores[cid]
+            self.stuur(self.claymore_bericht())
+            self.stuur({"t": "boem", "soort": "claymore", "p": [round(p, 2) for p in midden]})
+            self.ontplof(midden, c["van"], nu, "claymore", CLAYMORE_STRAAL, CLAYMORE_SCHADE, c)
+
     def doelen(self, dader):
         """Vijanden én de gooier zelf, maar geen teamgenoten."""
         return [s for s in self.spelers.values() if s.leeft and (s is dader or self.vijand_van(s, dader))]
 
-    def ontplof(self, p, dader, nu, wapen="granaat", straal=GRANAAT_STRAAL, schade=GRANAAT_SCHADE):
+    def ontplof(self, p, dader, nu, wapen="granaat", straal=GRANAAT_STRAAL, schade=GRANAAT_SCHADE, claymore=None):
+        """Een knal op plek p. Een claymore doet alleen schade aan de voorkant."""
+        for c in self.claymores.values():                  # een knal vlakbij laat een claymore van de vijand ook afgaan
+            if self.vijand_van(c["van"], dader) and math.dist(p, c["p"]) < straal / 2:
+                c["om"] = nu
         for s in self.doelen(dader):
+            if claymore and not self.voor_claymore(claymore, s, CLAYMORE_HOEK + 15):
+                continue
             borst = (s.x, s.y + s.hoogte() * 0.6, s.z)
             afstand = math.dist(p, borst)
             if afstand < straal and self.wereld.vrij_zicht((p[0], p[1] + 0.15, p[2]), borst):
@@ -967,6 +1063,7 @@ class Lobby:
         if self.fase == "bezig":
             self.granaten_stap(dt, nu)
             self.drones_stap(nu)
+            self.claymores_stap(nu)
         if self.fase == "bezig" and self.modus == "infected":
             self.infected_stap(nu)
         if self.fase == "bezig" and self.modus == "prophunt":
@@ -987,7 +1084,8 @@ class Lobby:
         if self.fase != "bezig":
             return
         self.fase, self.fase_tot = "einde", nu + EINDSCHERM
-        self.granaten, self.drones = {}, {}
+        self.granaten, self.drones, self.claymores = {}, {}, {}
+        self.stuur(self.claymore_bericht())
         a, b = self.score
         winnaar = -1 if a == b else (0 if a > b else 1)
         if self.modus == "infected":

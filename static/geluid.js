@@ -62,6 +62,7 @@ export function schot(wapen, afstand = 0, pan = 0, demper = false) {
 }
 export const boem = (afstand, pan) => knal(1.3 / (1 + afstand * 0.05), pan, 1400, 1.1, 60);
 export const flash = (afstand, pan) => knal(1 / (1 + afstand * 0.05), pan, 6500, 0.35, 320);
+export const claymore = (afstand, pan) => { const h = 0.4 / (1 + afstand * 0.08); piep(2100, 0.07, h, "square", 2100, pan); piep(2800, 0.1, h, "square", 2800, pan, 0.09); };      // klik-klik, wegwezen!
 export const fluit = (duur) => piep(3400, duur, 0.12, "sine", 3300);
 export const raak = (hoofd) => piep(hoofd ? 1900 : 1200, 0.06, 0.25, "triangle", hoofd ? 1500 : 900);
 export const besmet = () => { piep(140, 0.9, 0.35, "sawtooth", 70); piep(210, 0.9, 0.2, "sawtooth", 95); };

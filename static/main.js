@@ -1,6 +1,6 @@
 // Call of Schiet: menu, besturing en tekenen. De server (spel.py) bepaalt wie wie raakt.
 import * as THREE from "./lib/three.module.js";
-import { bouwWereld, maakLucht, maakWapen, maakDrone, maakPoppetje, camoMateriaal, naamplaat, TEAMKLEUR } from "./modellen.js";
+import { bouwWereld, maakLucht, maakWapen, maakDrone, maakClaymore, maakPoppetje, camoMateriaal, naamplaat, TEAMKLEUR } from "./modellen.js";
 import { maakProp } from "./props.js";
 import * as geluid from "./geluid.js";
 
@@ -233,6 +233,9 @@ const ontvang = {
     if (m.soort === "werper") kortTekst(titel, `${streakKnop("werper")} om hem te pakken. Je hebt ${config.wapens.werper.magazijn} granaten.`);
     tekenStreaks();
   },
+  granaten(m) { ik.granaten = m.aantal; ik.wissel = nu() + 0.25; geluid.klik(); tekenMunitie(); },      // je claymore staat
+  claymores(m) { zetClaymores(m.c); },
+  claymore_klik(m) { if (inPotje) geluid.claymore(...waar(m.p)); },
   drone(m) { beginDrone(m); },
   drone_terug(m) { if (ik.drone) [ik.drone.x, ik.drone.y, ik.drone.z] = m.p; },
   drone_weg() { stopDrone(); },
@@ -279,7 +282,7 @@ const ontvang = {
     for (const s of lobby.spelers) if (m.stand[s.id]) [s.k, s.d, s.n] = m.stand[s.id];
     const dader = speler(m.dader), dood = speler(m.dood);
     if (dader && dood) {
-      const r = el("div"), w = m.w === "granaat" ? "granaat" : m.w === "drone" ? "drone" : config.wapens[m.w].naam;
+      const r = el("div"), w = eigenNaam(m.w) ?? config.wapens[m.w].naam;
       if (dader.id === ikId || dood.id === ikId) r.className = "mij";
       if (dader !== dood) r.append(el("b", dader.naam, "t" + kleurTeam(dader)));
       r.append(el("span", `[${w}${m.hoofd ? ", headshot" : ""}]`), el("b", dood.naam, "t" + kleurTeam(dood)));
@@ -289,7 +292,7 @@ const ontvang = {
     if (m.dood === ikId) { stopDrone(); ik.reeks = 0; ik.droneKlaar = false; tekenStreaks(); }
     if (m.dood === ikId && prophunt()) { ik.leeft = false; laatLos(); kortTekst("Gevonden!", "Je kijkt mee tot de volgende ronde."); }
     else if (m.dood === ikId) {
-      ik.leeft = false; ik.doodTot = nu() + m.wacht; ik.doodDoor = dader && dader.id !== ikId ? `${dader.naam} schakelde je uit` : `Dat was je eigen ${m.w === "drone" ? "drone" : "granaat"}`; ik.richt = 0; toetsen.muis = toetsen.richt = false;
+      ik.leeft = false; ik.doodTot = nu() + m.wacht; ik.doodDoor = dader && dader.id !== ikId ? `${dader.naam} schakelde je uit` : `Dat was je eigen ${eigenNaam(m.w) ?? "granaat"}`; ik.richt = 0; toetsen.muis = toetsen.richt = false;
     }
     tekenStand();
   },
@@ -318,6 +321,8 @@ const ontvang = {
     tekenBord(); $("scorebord").hidden = false; $("pauze").hidden = true;
   },
 };
+const eigenNaam = (w) => (w === "drone" ? "drone" : config.werpwapens[w]?.naam.toLowerCase());      // knallen die geen wapen in je hand zijn
+const werpNaam = (meer) => ({ flash: ["Flash", "Flashbangs"], claymore: ["Claymore", "Claymores"] }[ik.werp] ?? ["Granaat", "Granaten"])[meer ? 1 : 0];
 const MODUSNAAM = { tdm: "Team Deathmatch", gungame: "Gun Game", infected: "Infected", prophunt: "Prophunt" };
 const infected = () => lobby?.modus === "infected", prophunt = () => lobby?.modus === "prophunt", gungame = () => lobby?.modus === "gungame";
 const oneindig = () => prophunt() || gungame();               // hier raak je nooit door je kogels heen
@@ -447,12 +452,12 @@ function tekenLobby() {
 }
 
 // ==================== potje ====================
-let fase = "", vorigeTel = -1, snaps = [], poppen = {}, granaatBollen = {};
+let fase = "", vorigeTel = -1, snaps = [], poppen = {}, granaatBollen = {}, claymoreModel = {};
 const ik = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, leeft: false, wapens: ["vk7", "p9"], munitie: [[0, 0], [0, 0]], hand: 0, richt: 0, pijn: 0, schud: 0, terug: 0, hitte: 0, stapY: 0, loop: 0, volgende: 0, herlaad: 0, wissel: 0, granaten: 0, kantel: 0, zwaaiX: 0, zwaaiY: 0, zoom: 1, zoomNu: 1 };
 const toetsen = { muis: false, richt: false };
 
 function startPotje() {
-  inPotje = true; document.body.classList.add("potje"); snaps = []; vorigeTel = -1; fase = "aftellen"; $("feed").replaceChildren(); ik.verstop = ik.uavTot = 0;
+  inPotje = true; document.body.classList.add("potje"); zetClaymores([]); snaps = []; vorigeTel = -1; fase = "aftellen"; $("feed").replaceChildren(); ik.verstop = ik.uavTot = 0;
   toon(""); $("hud").hidden = false; $("scorebord").hidden = true; $("classkeuze").close();
   tekenStand(); poppetjesBijwerken(); pakMuis(); blijfWakker();
 }
@@ -460,7 +465,7 @@ function stopPotje() {
   inPotje = duimSpel = false; document.body.classList.remove("potje"); laatLos(); ik.leeft = false; fase = ""; document.exitPointerLock?.();
   $("hud").hidden = $("pauze").hidden = $("scorebord").hidden = true;
   for (const id in poppen) { scene.remove(poppen[id].groep); } poppen = {};
-  for (const id in granaatBollen) scene.remove(granaatBollen[id]); granaatBollen = {};
+  for (const id in granaatBollen) scene.remove(granaatBollen[id]); granaatBollen = {}; zetClaymores([]);
   stopDrone(); for (const id in droneModel) scene.remove(droneModel[id]); droneModel = {};
   zetProp(null, 0); document.body.classList.remove("prop", "kijkmee");
 }
@@ -561,7 +566,11 @@ function volgCamera(x, y, z, h) {   // camera achter een prop, zonder door muren
 function toonStand() { if (fase !== "einde") { $("bordtitel").textContent = "Tussenstand"; tekenBord(); $("scorebord").hidden = false; } }
 function openPauze() { laatLos(); duimSpel = false; $("verder").textContent = "Verder spelen"; $("pauze").hidden = false; }
 function gooi() {
-  if (ik.granaten > 0 && !ik.drone && ik.leeft && fase === "bezig") { ik.granaten--; stuurStaat(); stuur({ t: "g", d: kijk(ik.yaw, ik.pitch + 0.08) }); ik.wissel = nu() + 0.25; tekenMunitie(); }
+  if (ik.granaten <= 0 || ik.drone || !ik.leeft || fase !== "bezig") return;
+  if (ik.werp === "claymore") {      // de server kijkt of hij hier past en zegt dan pas dat hij op is
+    if (ik.opGrond) { stuurStaat(); stuur({ t: "g", d: kijk(ik.yaw, 0) }); } return;
+  }
+  ik.granaten--; stuurStaat(); stuur({ t: "g", d: kijk(ik.yaw, ik.pitch + 0.08) }); ik.wissel = nu() + 0.25; tekenMunitie();
 }
 addEventListener("keyup", (e) => { toetsen[e.code] = false; if (e.code === "Tab" && fase !== "einde") $("scorebord").hidden = true; });
 addEventListener("blur", () => { for (const k in toetsen) toetsen[k] = false; laatLos(); });
@@ -636,7 +645,7 @@ function tekenDuim() {
   $("k_vast").classList.toggle("aan", !!ik.vastgezet); $("k_vast").textContent = ik.vastgezet ? "Los" : "Zet vast"; $("k_verander").textContent = `Verander ${ik.wissels || 0}`;
   $("k_richt").classList.toggle("aan", toetsen.richt); $("k_buk").classList.toggle("aan", !!ik.bukt);
   $("k_zoom").hidden = !vizierAan(); $("k_richt").hidden = !!wapen().bereik; $("k_herlaad").hidden = !!wapen().bereik; $("k_wissel").hidden = vizierAan() || ik.wapens.length < 2 || ik.wapens[0] === ik.wapens[1];
-  $("k_werp").hidden = ik.granaten <= 0; $("k_werp").textContent = `${ik.werp === "flash" ? "Flash" : "Granaat"} ${ik.granaten}`;
+  $("k_werp").hidden = ik.granaten <= 0; $("k_werp").textContent = `${werpNaam()} ${ik.granaten}`;
 }
 
 // ---------- spelen met een controller (PlayStation, en andere die de browser herkent) ----------
@@ -899,6 +908,16 @@ function tekenDrones(dt) {
   for (const id in droneModel) if (!gezien.has(id)) { scene.remove(droneModel[id]); delete droneModel[id]; }
 }
 
+// ---------- claymores ----------
+function zetClaymores(lijst) {
+  const gezien = new Set(lijst.map(([id]) => String(id)));
+  for (const id in claymoreModel) if (!gezien.has(id)) { scene.remove(claymoreModel[id]); delete claymoreModel[id]; }
+  for (const [id, x, y, z, yaw, van] of lijst) if (!claymoreModel[id]) {
+    const s = speler(van), g = claymoreModel[id] = maakClaymore(teamKleur(s ? kleurTeam(s) : 0)); g.position.set(x, y, z); g.rotation.y = yaw; scene.add(g);
+    if (van !== ikId) { const [a, pan] = waar([x, y, z]); if (a < 12) geluid.stap(0.2 * (1 - a / 12), pan); }
+  }
+}
+
 // ---------- schieten ----------
 function straal(o, d, max = 120) {
   let b = max;
@@ -1089,7 +1108,7 @@ function tekenMunitie() {
     $("wapennaam").textContent = kaarten[kaartId].props[ik.prop].naam; $("reserve").textContent = ""; $("mag").textContent = ik.vastgezet ? "Vastgezet" : ""; $("mag").style.color = "";
     $("granaten").textContent = kaal ? "" : `Veranderen (${t[0]}): nog ${ik.wissels}\n${ik.vastgezet ? "Loslaten" : "Vastzetten"} (${t[1]})\nFluiten (${t[2]})\nFlashbangs (${t[3]}): ${ik.granaten}`; return;
   }
-  const m = ik.munitie[ik.hand]; $("wapennaam").textContent = wapen().naam; $("mag").textContent = wapen().bereik ? "" : m[0]; $("reserve").textContent = wapen().bereik || wapen().groep === "streak" ? "" : oneindig() ? "\u221e" : m[1]; $("mag").style.color = m[0] <= wapen().magazijn * 0.25 ? "#ff7a5e" : ""; $("granaten").textContent = oneindig() || (aanraak && !pad) ? "" : ik.wapens[0] === "mes" ? (ik.wapens[1] === "mes" ? "" : `${pad ? "Driehoek" : "Toets 2"}: pistool`) : `${ik.werp === "flash" ? "Flashbangs" : "Granaten"} (${pad ? "R1" : "G"}): ${ik.granaten}`; }
+  const m = ik.munitie[ik.hand]; $("wapennaam").textContent = wapen().naam; $("mag").textContent = wapen().bereik ? "" : m[0]; $("reserve").textContent = wapen().bereik || wapen().groep === "streak" ? "" : oneindig() ? "\u221e" : m[1]; $("mag").style.color = m[0] <= wapen().magazijn * 0.25 ? "#ff7a5e" : ""; $("granaten").textContent = oneindig() || (aanraak && !pad) ? "" : ik.wapens[0] === "mes" ? (ik.wapens[1] === "mes" ? "" : `${pad ? "Driehoek" : "Toets 2"}: pistool`) : `${werpNaam(true)} (${pad ? "R1" : "G"}): ${ik.granaten}`; }
 function tekenStand() {
   if (gungame()) {       // links jouw wapen, rechts de beste tegenstander
     const l = gunLijst(), n = Math.min(mijnTrede(), l.length - 1), ander = lobby.spelers.filter((s) => s.id !== ikId).sort((a, b) => b.n - a.n)[0];

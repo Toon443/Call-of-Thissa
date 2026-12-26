@@ -589,6 +589,27 @@ export function maakWapen(id, opzet) {
 }
 
 // ---------- drone ----------
+const CLAYMORE_BEREIK = 2.6;       // staat ook in spel.py
+let claymoreTekst;
+export function maakClaymore(team) {      // de voorkant wijst naar -z, net als een speler
+  const g = new THREE.Group(), groen = new THREE.MeshStandardMaterial({ color: 0x5c6b3a, roughness: 0.75 }), staal = new THREE.MeshStandardMaterial({ color: 0x2b3030, roughness: 0.5, metalness: 0.5 });
+  if (!claymoreTekst) {
+    const c = document.createElement("canvas"); c.width = 256; c.height = 128; const x = c.getContext("2d");
+    x.fillStyle = "#5c6b3a"; x.fillRect(0, 0, 256, 128); x.fillStyle = "#dfe3c4"; x.textAlign = "center"; x.font = "800 40px Stencil, sans-serif"; x.fillText("DEZE KANT", 128, 56); x.fillText("NAAR VIJAND", 128, 102);
+    claymoreTekst = new THREE.CanvasTexture(c); claymoreTekst.colorSpace = THREE.SRGBColorSpace;
+  }
+  const doos = (b, h, d, mat, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(b, h, d), mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+  for (const k of [-1, 0, 1]) doos(0.125, 0.17, 0.045, groen, k * 0.115, 0.2, Math.abs(k) * 0.018).rotation.y = k * -0.3;      // drie stukken: een beetje gebogen
+  const plaat = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.15), new THREE.MeshStandardMaterial({ map: claymoreTekst, roughness: 0.75 })); plaat.position.set(0, 0.2, -0.046); plaat.rotation.y = Math.PI; g.add(plaat);
+  for (const x of [-0.11, 0.11]) for (const z of [-1, 1]) doos(0.012, 0.14, 0.012, staal, x, 0.06, z * 0.035).rotation.x = z * -0.45;
+  doos(0.06, 0.03, 0.03, staal, 0, 0.3, 0);
+  const licht = new THREE.MeshBasicMaterial({ color: TEAMKLEUR[team], toneMapped: false }), straal = new THREE.MeshBasicMaterial({ color: TEAMKLEUR[team], transparent: true, opacity: 0.55, depthWrite: false, toneMapped: false });
+  const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 6), licht); lamp.position.set(0, 0.325, 0); g.add(lamp);
+  for (const k of [-1, 1]) {              // twee lichtstralen laten zien waar hij afgaat
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.008, CLAYMORE_BEREIK).translate(0, 0, -CLAYMORE_BEREIK / 2), straal); m.position.set(0, 0.3, -0.02); m.rotation.y = k * -Math.PI / 3; g.add(m);
+  }
+  return g;
+}
 export function maakDrone(team) {
   const g = new THREE.Group(), kleur = M(TEAMKLEUR[team], 0.2, 0.5), rotors = [];
   const D = (b, h, d, x, y, z, m) => { const k = new THREE.Mesh(new THREE.BoxGeometry(b, h, d), m); k.position.set(x, y, z); k.castShadow = true; g.add(k); return k; };
