@@ -12,6 +12,7 @@ import wereld
 CONFIG = json.loads((Path(__file__).parent / "wapens.json").read_text(encoding="utf-8"))
 WAPENS, WERPWAPENS, SKINS = CONFIG["wapens"], CONFIG["werpwapens"], CONFIG["skins"]
 WAPEN_LIJST = list(WAPENS)
+PERKS = CONFIG["perks"]            # je kiest er één in je class
 STREAKS = CONFIG["streaks"]       # beloningen voor kills achter elkaar, zonder dood te gaan
 # Gun Game: alle wapens op volgorde van soort, met het mes als laatste.
 GUNGAME = [w for groep in CONFIG["gungame_groepen"] for w in WAPENS if WAPENS[w]["groep"] == groep] + ["mes"]
@@ -57,7 +58,7 @@ class Speler:
         self.team = 0             # team in het potje
         self.thuis = 0            # team in de lobby
         self.wordt_besmet = False
-        self.uitrusting = {"wapen": "vk7", "pistool": "p9", "werp": "granaat", "skin": "jungle"}
+        self.uitrusting = {"wapen": "vk7", "pistool": "p9", "werp": "granaat", "skin": "jungle", "perk": "handen"}
         self.kills = self.deaths = 0
         self.trede = 0            # Gun Game: bij welk wapen je bent (0 = het eerste)
         self.leven_nr = 0
@@ -76,6 +77,7 @@ class Speler:
         self.munitie = [[0, 0], [0, 0]]
         self.granaten = 0
         self.werp = "granaat"
+        self.perk = None          # de perk van dit leven (bots hebben er geen)
         self.volgende_schot = 0
         self.herlaad_klaar = 0
         self.geschiedenis = deque(maxlen=24)
@@ -93,11 +95,15 @@ class Speler:
 
     def kies(self, keuze):
         """Neem een nieuwe class over, maar alleen als alles echt bestaat."""
-        nieuw = {k: keuze.get(k) for k in self.uitrusting}
+        nieuw = {k: keuze.get(k, nu) for k, nu in self.uitrusting.items()}
         if (nieuw["wapen"] in WAPENS and WAPENS[nieuw["wapen"]]["groep"] not in ("pistool", "mes", "streak")
                 and nieuw["pistool"] in WAPENS and WAPENS[nieuw["pistool"]]["groep"] == "pistool"
-                and nieuw["werp"] in WERPWAPENS and nieuw["skin"] in SKINS):
+                and nieuw["werp"] in WERPWAPENS and nieuw["skin"] in SKINS and nieuw["perk"] in PERKS):
             self.uitrusting = nieuw
+
+    def perk_waarde(self, naam, anders):
+        """Wat doet je perk met 'naam'? Heb je die perk niet, dan krijg je 'anders' terug."""
+        return PERKS.get(self.perk, {}).get(naam, anders)
 
     def wapen(self):
         return WAPENS[self.wapens[self.hand]]
@@ -234,7 +240,8 @@ class Lobby:
                 groep = random.choice(["assault", "assault", "smg", "lmg", "shotgun", "sniper"])
                 bot.uitrusting = {
                     "wapen": random.choice([w for w in WAPENS if WAPENS[w]["groep"] == groep]),
-                    "pistool": "p9", "werp": "granaat", "skin": random.choice(list(SKINS))}
+                    "pistool": "p9", "werp": "granaat", "skin": random.choice(list(SKINS)),
+                    "perk": None}
                 self.spelers[bot.id] = bot
                 if self.fase in ("aftellen", "bezig") and self.mag_spawnen(bot, time.perf_counter()):
                     self.spawn(bot, time.perf_counter())
@@ -434,7 +441,7 @@ class Lobby:
         """De eigen class, behalve voor besmetten (Infected) en in Prophunt."""
         s.wapens = [s.uitrusting["wapen"], s.uitrusting["pistool"]]
         s.werp = s.uitrusting["werp"]
-        s.granaten = WERPWAPENS[s.werp]["aantal"]
+        s.granaten = WERPWAPENS[s.werp]["aantal"] + s.perk_waarde("granaten", 0)
         if self.modus == "infected" and s.team == 1:
             # De eerste besmette houdt zijn pistool zolang hij alleen is.
             s.wapens = ["mes", s.uitrusting["pistool"] if len(self.besmetten()) == 1 else "mes"]
@@ -497,6 +504,8 @@ class Lobby:
         s.leven_nr += 1
         s.schild_tot = nu + SPAWN_SCHILD
         s.laatste_stap = nu
+        if self.modus in CONFIG["perk_modi"]:
+            s.perk = s.uitrusting["perk"]
         self.geef_wapens(s)
         if self.is_prop(s):
             self.word_prop(s, random.choice(self.wereld.prop_lijst))
@@ -504,7 +513,7 @@ class Lobby:
         if nieuw_besmet:
             self.stuur_lobby()
         s.stuur({"t": "spawn", "x": s.x, "y": s.y, "z": s.z, "yaw": s.yaw, "leven": s.leven_nr,
-                 "wapens": s.wapens, "granaten": s.granaten, "werp": s.werp,
+                 "wapens": s.wapens, "granaten": s.granaten, "werp": s.werp, "perk": s.perk,
                  "prop": s.prop, "wissels": s.wissels})
 
     def beweeg(self, s, m, nu):
@@ -545,7 +554,7 @@ class Lobby:
         wapen = s.wapen()
         mag, reserve = s.munitie[s.hand]
         if s.leeft and not s.herlaad_klaar and mag < wapen["magazijn"] and reserve > 0:
-            s.herlaad_klaar = nu + wapen["herladen"]
+            s.herlaad_klaar = nu + wapen["herladen"] * s.perk_waarde("herladen", 1)
 
     def herladen_af(self, s, nu, speling=0.0):
         if s.herlaad_klaar and nu >= s.herlaad_klaar - speling:
@@ -851,11 +860,14 @@ class Lobby:
             borst = (s.x, s.y + s.hoogte() * 0.6, s.z)
             afstand = math.dist(p, borst)
             if afstand < straal and self.wereld.vrij_zicht((p[0], p[1] + 0.15, p[2]), borst):
-                self.doe_schade(s, schade * (1 - afstand / straal), dader, wapen, False, nu)
+                punten = schade * (1 - afstand / straal) * s.perk_waarde("explosie", 1)
+                self.doe_schade(s, punten, dader, wapen, False, nu)
 
     def flash(self, p, dader, nu):
         geraakt = 0
         for s in self.doelen(dader):
+            if s.perk_waarde("flash_vrij", False):
+                continue
             oog = s.oog()
             afstand = math.dist(p, oog)
             if afstand > FLASH_STRAAL or nu < s.schild_tot or not self.wereld.vrij_zicht((p[0], p[1] + 0.15, p[2]), oog):

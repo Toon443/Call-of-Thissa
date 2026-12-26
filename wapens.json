@@ -34,6 +34,13 @@
     "granaat": {"naam": "Granaat", "tekst": "Ontploft na 2 seconden", "aantal": 2, "tijd": 2.2},
     "flash": {"naam": "Flashbang", "tekst": "Verblindt vijanden even", "aantal": 2, "tijd": 1.5}
   },
+  "perk_modi": ["tdm", "infected"],
+  "perks": {
+    "handen": {"naam": "Snelle handen", "tekst": "Je herlaadt 40% sneller", "herladen": 0.6},
+    "extra": {"naam": "Extra granaat", "tekst": "Eén granaat of flashbang erbij", "granaten": 1},
+    "bomvest": {"naam": "Bomvest", "tekst": "De helft minder schade van explosies", "explosie": 0.5},
+    "zonnebril": {"naam": "Zonnebril", "tekst": "Flashbangs doen je niks", "flash_vrij": true}
+  },
   "gungame_groepen": ["smg", "assault", "lmg", "shotgun", "sniper", "pistool"],
   "streak_modi": ["tdm"],
   "streaks": {

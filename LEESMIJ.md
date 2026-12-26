@@ -43,7 +43,15 @@ R herladen, 1/2 wapen wisselen, muiswiel of E tijdens het richten met een sniper
 Als prop: muiswiel of 1 t/m 0 prop kiezen, E veranderen, Q of rechtermuis vastzetten, F fluiten, G flashbang.
 
 ## Je class
-Kies in het menu een hoofdwapen, een pistool, een granaat of flashbang en een skin.
+Kies in het menu een hoofdwapen, een pistool, een granaat of flashbang, een perk en een skin.
+Je hebt één perk tegelijk, en wisselen telt vanaf je volgende leven:
+- **Snelle handen**: je herlaadt 40% sneller.
+- **Extra granaat**: je krijgt één granaat of flashbang extra.
+- **Bomvest**: je krijgt de helft minder schade van granaten, de drone en de granaatwerper.
+- **Zonnebril**: een flashbang doet je niks.
+
+Perks werken in Team Deathmatch en Infected, niet in Gun Game en Prophunt. Bots hebben geen perk.
+
 Helm, schouders en rugzak houden altijd de teamkleur, zodat je ziet wie bij wie hoort.
 
 Op een telefoon of tablet verschijnen er knoppen op het scherm. Houd je telefoon liggend: links lopen,
@@ -58,7 +66,7 @@ L3 tijdens het richten met een sniper: 1x of 2x zoom. Pijl links start je drone,
 Als prop: pijl links en rechts prop kiezen, driehoek veranderen, L2 vastzetten, R2 fluiten, R1 flashbang.
 
 ## Zelf aanpassen
-- `wapens.json`: alle wapens, werpwapens en skins (schade, tempo, magazijn, kleuren) en de kill streaks. Met `gungame_groepen` kies je de volgorde in Gun Game. Een makkelijke plek om te beginnen.
+- `wapens.json`: alle wapens, werpwapens en skins (schade, tempo, magazijn, kleuren), de perks en de kill streaks. Met `gungame_groepen` kies je de volgorde in Gun Game. Een makkelijke plek om te beginnen.
 - `spel.py`: de spelregels. Bovenaan staan getallen zoals `LEVEN`, `VERSTOPTIJD` en `PROP_WISSELS`.
 - `kaarten.py`: de maps, elk een lijst met blokken en props.
 - `props.json`: naam en maat van alle props. Hoe ze eruitzien staat in `static/props.js`.

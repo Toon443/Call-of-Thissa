@@ -44,9 +44,9 @@ input[type=range]{width:100%;accent-color:var(--oranje);height:30px}
 .tabs button[aria-selected=true]{border-color:var(--oranje);background:#ffffff3d}
 .tabs small{display:block;font-size:13px;font-weight:500;min-height:16px}
 .wapens{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:8px}
-.extra{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:20px}
+.extra{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px 20px}.extra>div:last-child{grid-column:1/-1}
 .extra h3{margin:0 0 6px;font-size:16px}
-.extra>div>div{display:grid;gap:8px;grid-template-columns:1fr}.extra>div:last-child>div{grid-template-columns:repeat(6,minmax(0,1fr))}
+.extra>div>div{display:grid;gap:8px;grid-template-columns:1fr}.extra>div:nth-child(2)>div{grid-template-columns:1fr 1fr}.extra>div:last-child>div{grid-template-columns:repeat(6,minmax(0,1fr))}
 .kaart{display:grid;gap:2px;padding:8px 12px 10px;text-align:left;font-weight:500;font-size:15px;line-height:1.25;align-content:start;background:#ffffff14;border:3px solid transparent}
 .kaart[aria-pressed=true]{background:var(--wit);color:var(--diep);border-color:var(--oranje)}
 .kaart img{width:100%;height:58px;object-fit:contain}
@@ -110,7 +110,7 @@ input[type=range]{width:100%;accent-color:var(--oranje);height:30px}
 #wapen{position:absolute;right:28px;bottom:22px;text-align:right}
 #wapennaam{display:block;font-size:20px;font-weight:700}
 #mag{font:800 66px/1 Stencil,Impact,sans-serif}#reserve{font-size:27px;font-weight:700;margin-left:10px}
-#granaten{display:block;font-size:17px}
+#granaten,#perk{display:block;font-size:17px}.aanraak:not(.pad) #perk{display:none}
 #scorebord{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(880px,94vw);background:#07282fee;padding:24px;pointer-events:none}
 #scorebord h2{font-size:52px;margin-bottom:16px;text-align:center}
 #bord{display:grid;grid-template-columns:1fr 1fr;gap:20px}
@@ -125,7 +125,7 @@ dialog{border:0;background:var(--petrol);color:var(--wit);width:min(1080px,95vw)
 dialog::backdrop{background:#07282fb0}#classtip{margin-bottom:14px}
 #melding{position:fixed;left:50%;bottom:7%;transform:translateX(-50%);background:var(--wit);color:var(--diep);font-weight:700;padding:14px 22px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:9}
 #weg{display:grid;place-content:center;background:#07282fb8;z-index:8}#weg section{padding:32px;display:grid;gap:16px;max-width:520px}
-@media(max-height:860px) and (min-width:761px){#menu header{margin-bottom:12px}#menu h1 br{display:none}#menu h1{font-size:clamp(48px,6vw,84px)}}
+@media(max-height:1000px) and (min-width:761px){#menu header{margin-bottom:12px}#menu h1 br{display:none}#menu h1{font-size:clamp(48px,6vw,84px)}}
 @media(max-width:1050px){.wapens{grid-template-columns:1fr 1fr}.extra{grid-template-columns:1fr}.opties{grid-template-columns:1fr 1fr}}
 @media(max-width:760px){#menu{display:flex;flex-direction:column;align-items:stretch}#menu header{order:-1;text-align:left}.tabs{grid-template-columns:1fr 1fr}.extra>div:last-child>div{grid-template-columns:repeat(3,1fr)}.uitnodigen,#pauze{grid-template-columns:minmax(0,1fr)}.team{padding:14px}}
 @media(prefers-reduced-motion:reduce){#melding{transition:none}}
