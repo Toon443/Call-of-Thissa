@@ -13,8 +13,10 @@ import bots
 # ---- Deze getallen kun je gerust aanpassen ----
 MAX_TEGELIJK = 24         # meer zombies tegelijk lopen er niet rond; de rest wacht buiten
 EERSTE_PAUZE = 5          # seconden voordat ronde 1 begint
-PAUZE = 9                 # seconden tussen twee rondes
-KLAP = 45                 # schade van één klap van een zombie
+PAUZE = 10                # seconden tussen twee rondes
+KLAP = 50                 # schade van één klap: twee keer raak en je ligt, met Stierenbloed vier keer
+HERSTEL_NA = 2.4          # zoveel seconden zonder klap en je geneest weer
+HERSTEL_SNELHEID = 100    # levenspunten per seconde
 PLANKEN = 6               # planken per raam
 SLOOP_TIJD = 2.0          # seconden per plank die een zombie lostrekt
 BOUW_TIJD = 0.8           # seconden per plank die jij terugzet
@@ -34,6 +36,8 @@ GOUD_RAAK, GOUD_KILL, GOUD_HOOFD, GOUD_MES, GOUD_PLANK = 10, 50, 90, 120, 10
 MES_SCHADE = 150
 
 BUITEN, SLOOPT, KLIMT, BINNEN, STAAT_OP = range(5)      # wat een zombie aan het doen is
+SLENTEREN, RENNEN, SPRINTEN = (1.1, 1.7), (2.7, 3.3), (4.3, 4.9)     # meter per seconde; jij loopt 4,9 en rent 7
+
 SLAAT = 8                                               # komt daar bij op als hij slaat
 
 
@@ -43,20 +47,21 @@ def zombie_levens(ronde):
 
 
 def aantal_zombies(ronde, spelers):
-    """Hoeveel zombies er in deze ronde komen."""
-    vol = 24 + 6 * (spelers - 1)
-    if ronde <= 5:
-        return round(vol * (0.25, 0.35, 0.55, 0.75, 1)[ronde - 1])
-    return round(vol * ronde / 5 * max(1, ronde * 0.12))
+    """Hoeveel zombies er in deze ronde komen. Alleen: 6, 8, 13, 18, 24, ... en 33 in ronde 10."""
+    keer = max(1, ronde / 5) * (ronde * 0.15 if ronde >= 10 else 1)
+    vol = 24 + int((0.5 if spelers == 1 else spelers - 1) * 6 * keer)
+    return int(vol * (0.25, 0.3, 0.5, 0.7, 0.9)[ronde - 1]) if ronde <= 5 else vol
 
 
 def zombie_snelheid(ronde):
-    """Eerst slenteren ze, later rennen ze bijna allemaal."""
-    kans_rennen = min(0.9, max(0, (ronde - 3) * 0.13))
-    kans_lopen = min(0.95, 0.1 + ronde * 0.15)
-    if random.random() < kans_rennen:
-        return random.uniform(4.0, 4.9)
-    return random.uniform(2.3, 3.0) if random.random() < kans_lopen else random.uniform(1.2, 1.7)
+    """Ronde 1 slentert alles, vanaf ronde 2 gaan er steeds meer rennen, vanaf 6 sprinten, en vanaf 10 sprint alles."""
+    worp = (ronde - 1) * 8 + random.randrange(1, 36)
+    return random.uniform(*(SLENTEREN if worp <= 35 else RENNEN if worp <= 70 else SPRINTEN))
+
+
+def wachttijd(ronde):
+    """Seconden tussen twee zombies: 2 in ronde 1, en elke ronde 5% korter."""
+    return max(0.08, 2 * 0.95 ** (ronde - 1))
 
 
 class Zombie:
@@ -276,8 +281,11 @@ class Zombiepot:
                     s.granaten = min(GRANATEN_MAX, s.granaten + self.config["werpwapens"][s.werp]["aantal"])
                     s.stuur({"t": "zgranaten", "aantal": s.granaten})
         if self.wachten and nu >= self.volgende_zombie and len(self.zombies) < MAX_TEGELIJK:
-            self.volgende_zombie = nu + max(0.25, 2 * 0.93 ** self.ronde) * random.uniform(0.7, 1.3)
+            self.volgende_zombie = nu + wachttijd(self.ronde)
             self.nieuwe_zombie(nu)
+        if self.ronde > 3 and not self.wachten and len(self.zombies) == 1:      # de laatste zombie gaat sprinten
+            for z in self.zombies.values():
+                z.snelheid = max(z.snelheid, SPRINTEN[0])
 
     def ingangen(self):
         """Ramen en graven in de gebieden die open zijn, het liefst dicht bij een speler."""
@@ -468,6 +476,10 @@ class Zombiepot:
                             z.x, z.z = x, zz
 
     # ---------- schade ----------
+    def kopfactor(self, wapen):
+        """Zoveel keer meer schade doet een hoofdschot; tegen zombies veel meer dan tegen spelers."""
+        return self.z["hoofd"].get(wapen["groep"], wapen["hoofd"])
+
     def schade(self, v, punten, dader, wapen, hoofd, nu):
         if isinstance(v, Zombie):
             self.raak_zombie(v, punten, dader, wapen, hoofd, nu)
@@ -481,7 +493,7 @@ class Zombiepot:
         if groep == "mes":
             punten = MES_SCHADE
         elif groep:
-            punten *= self.z["schade"].get(groep, 1) * self.perk(dader, "kogels", 1)
+            punten *= self.z["schade"].get(wapen, self.z["schade"].get(groep, 1)) * self.perk(dader, "kogels", 1)
         else:                                 # granaten worden elke ronde iets sterker
             punten *= 2 + self.ronde * 0.15
         if nu < self.actief["klap"]:

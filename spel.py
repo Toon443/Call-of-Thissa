@@ -738,7 +738,8 @@ class Lobby:
             if geraakt:
                 ver = max(0, afstand - wapen["vol_tot"]) / 25
                 factor = max(wapen["min_schade"], 1 - ver * (1 - wapen["min_schade"]))
-                punten = wapen["schade"] * factor * (wapen["hoofd"] if hoofd else 1)
+                kop = self.zombiepot.kopfactor(wapen) if self.zombiepot else wapen["hoofd"]
+                punten = wapen["schade"] * factor * (kop if hoofd else 1)
                 oud = schade.get(geraakt.id, (0, False))
                 schade[geraakt.id] = (oud[0] + punten, oud[1] or hoofd)
         self.stuur({"t": "schot", "id": s.id, "w": wapen_id, "stil": int(wapen.get("gedempt", False)),
@@ -1161,8 +1162,9 @@ class Lobby:
                 continue
             self.herladen_af(s, nu)
             vol = self.zombiepot.levens(s) if self.zombiepot else LEVEN
-            if s.hp < vol and not s.prop and not self.ligt(s) and nu - s.laatste_schade > HERSTEL_NA:
-                s.hp = min(vol, s.hp + HERSTEL_SNELHEID * dt)
+            na, snelheid = (zombies.HERSTEL_NA, zombies.HERSTEL_SNELHEID) if self.zombiepot else (HERSTEL_NA, HERSTEL_SNELHEID)
+            if s.hp < vol and not s.prop and not self.ligt(s) and nu - s.laatste_schade > na:
+                s.hp = min(vol, s.hp + snelheid * dt)
             if s.is_bot and self.fase == "bezig":
                 bots.denk(s, self, dt, nu)
             s.geschiedenis.append((nu, s.x, s.y, s.z, s.hoogte()))

@@ -66,7 +66,8 @@
   },
   "zombies": {
     "goud": 500, "pistool": "p9", "kist": 950,
-    "schade": {"pistool": 1.3, "assault": 2.6, "smg": 2.8, "shotgun": 2.6, "sniper": 4.0, "lmg": 2.6},
+    "schade": {"p9": 0.8, "pistool": 3.0, "assault": 3.8, "smg": 4.2, "shotgun": 6.0, "sniper": 5.0, "lmg": 4.6},
+    "hoofd": {"pistool": 3.5, "assault": 4.0, "smg": 4.0, "shotgun": 1.2, "sniper": 5.0, "lmg": 3.0},
     "perks": {
       "stier": {"naam": "Stierenbloed", "tekst": "Twee keer zoveel levens", "prijs": 2500, "kleur": "#d8361f", "levens": 2},
       "vlug": {"naam": "Vlugge vingers", "tekst": "Je herlaadt twee keer zo snel", "prijs": 3000, "kleur": "#35a853", "herladen": 0.5},

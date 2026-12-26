@@ -34,6 +34,9 @@ Met + en - onder elk team kiest de host hoeveel bots daar meedoen, van 0 tot 4. 
 
 ### Zombies
 Je begint met 500 goud en een pistool. Elke ronde komen er meer zombies en ze worden sterker en sneller.
+- **Moeilijkheid** gaat net als in Call of Duty. Ronde 1: 150 levens, en alles slentert. Elke ronde komen er 100 levens bij, en vanaf
+  ronde 10 steeds 10%. Vanaf ronde 6 gaan er zombies sprinten, vanaf ronde 10 allemaal. Rennend blijf je ze voor.
+  Na twee klappen ga je neer, met Stierenbloed na vier. Een hoofdschot doet 3 tot 5 keer zoveel schade (shotgun nauwelijks meer).
 - **Goud** krijg je door zombies te raken en te doden. Een hoofdschot en het mes leveren het meest op.
 - **Ramen**: zombies trekken de planken los. Houd F vast om ze terug te zetten; dat levert ook goud op.
 - **Deuren** koop je open, zodat je bij de rest van de map komt. Iedereen heeft daar wat aan.
