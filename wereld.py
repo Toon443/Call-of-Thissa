@@ -52,6 +52,21 @@ class Wereld:
         self.hoogtes = [[self._hoogte(*self._midden((i, j))) for j in range(self.nz)] for i in range(self.nx)]
         self.vrij = [[self._is_vrij(i, j) for j in range(self.nz)] for i in range(self.nx)]
 
+        self.vrije_plekken = self._vrije_plekken()
+
+    def _vrije_plekken(self):
+        """Plekken op de grond waar je vanaf een spawn naartoe kunt lopen. In Gun Game kom je daar binnen."""
+        begin = self._dichtstbij_vrij(self._vak(*self.spawns[0][0]))
+        gezien, rij = {begin}, [begin]
+        for i, j in rij:                      # de rij groeit terwijl we hem aflopen
+            for buur in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+                if (buur not in gezien and 0 <= buur[0] < self.nx and 0 <= buur[1] < self.nz
+                        and self.vrij[buur[0]][buur[1]] and self.hoogtes[buur[0]][buur[1]] == 0):
+                    gezien.add(buur)
+                    rij.append(buur)
+        plekken = [self._midden(vak) for vak in rij]
+        return [(x, z) for (x, z) in plekken if not self.in_blok(x, 0.06, z, 0.4, 1.8)]
+
     def buurt(self, x, z):
         """De blokken in de buurt van deze plek."""
         return self.hokken.get((math.floor(x / HOK), math.floor(z / HOK)), ())

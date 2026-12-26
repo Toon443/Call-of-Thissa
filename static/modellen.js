@@ -330,6 +330,7 @@ export function maakLucht(scene) {
 // ---------- wapens (loop wijst naar -z) ----------
 const M = (kleur, metal = 0.55, ruw = 0.45) => new THREE.MeshStandardMaterial({ color: kleur, metalness: metal, roughness: ruw });
 const zwart = M(0x23282b), grijs = M(0x555d60), zand = M(0xa68d62, 0.15, 0.7), groen = M(0x4c5a41, 0.15, 0.7), hout = M(0x7b4d2b, 0.05, 0.6), rood = M(0xd8432b, 0.2, 0.5), chroom = M(0xb4babb, 0.85, 0.25);
+const geel = M(0xe0a92c, 0.2, 0.5), messing = M(0xc79a45, 0.8, 0.3), rook = new THREE.MeshStandardMaterial({ color: 0x3a4a50, metalness: 0.1, roughness: 0.25, transparent: true, opacity: 0.55 });
 const lens = new THREE.MeshStandardMaterial({ color: 0x4bb3c9, metalness: 0.9, roughness: 0.1, emissive: 0x123b44 });
 
 export function maakWapen(id) {
@@ -351,6 +352,30 @@ export function maakWapen(id) {
     C(0.024, 0.17, 0, 0.01, -0.32, zwart); magazijn = D(0.032, 0.24, 0.045, 0, -0.15, -0.09, grijs, 0.08); D(0.036, 0.12, 0.05, 0, -0.095, 0.09, zwart, -0.25);
     D(0.012, 0.012, 0.2, 0.02, 0.02, 0.22, grijs); D(0.012, 0.012, 0.2, -0.02, 0.02, 0.22, grijs); D(0.05, 0.1, 0.02, 0, -0.01, 0.32, zwart);
     D(0.036, 0.02, 0.05, 0, 0.055, 0.02, grijs); R(0.024, 0, 0.09, 0.02); g.userData.stip = [0, 0.09, 0.02]; vizier = 0.09; mond = -0.42;
+  } else if (id === "horzel") {        // blokvormig pistoolmitrailleurtje, magazijn door de greep
+    D(0.056, 0.085, 0.24, 0, 0.005, -0.03, grijs); D(0.05, 0.02, 0.22, 0, 0.056, -0.03, zwart); D(0.044, 0.05, 0.05, 0, 0.0, -0.17, zwart); C(0.014, 0.07, 0, 0.012, -0.225, zwart);
+    magazijn = D(0.03, 0.25, 0.05, 0, -0.16, 0.02, zwart, -0.06); D(0.042, 0.11, 0.064, 0, -0.085, 0.02, zwart, -0.06); D(0.034, 0.09, 0.035, 0, -0.07, -0.15, geel, 0.12); D(0.058, 0.014, 0.1, 0, 0.012, -0.03, geel);
+    for (const x of [-0.02, 0.02]) D(0.01, 0.01, 0.19, x, 0.03, 0.18, zwart); D(0.05, 0.1, 0.018, 0, -0.005, 0.275, zwart); D(0.034, 0.02, 0.05, 0, 0.07, -0.02, zwart); R(0.023, 0, 0.105, -0.02); g.userData.stip = [0, 0.105, -0.02]; vizier = 0.105; mond = -0.27;
+  } else if (id === "fret") {          // met een dikke demper
+    D(0.05, 0.08, 0.3, 0, 0, 0, zwart); D(0.054, 0.056, 0.15, 0, 0, -0.21, groen); C(0.028, 0.24, 0, 0.01, -0.4, zwart); C(0.03, 0.014, 0, 0.01, -0.3, grijs); C(0.03, 0.014, 0, 0.01, -0.5, grijs);
+    magazijn = D(0.032, 0.2, 0.05, 0, -0.13, -0.09, zwart, 0.16); D(0.036, 0.12, 0.05, 0, -0.095, 0.1, groen, -0.28); D(0.03, 0.036, 0.14, 0, 0.004, 0.21, grijs); D(0.044, 0.11, 0.05, 0, -0.02, 0.3, groen);
+    D(0.036, 0.022, 0.06, 0, 0.05, -0.02, grijs); R(0.024, 0, 0.088, -0.02); g.userData.stip = [0, 0.088, -0.02]; vizier = 0.088; mond = -0.53;
+  } else if (id === "otter") {         // plat magazijn van 50 kogels, bovenop het wapen
+    D(0.056, 0.09, 0.44, 0, -0.005, 0.03, zand); D(0.06, 0.05, 0.12, 0, -0.045, -0.13, zwart); C(0.013, 0.12, 0, 0.01, -0.25, zwart); C(0.019, 0.04, 0, 0.01, -0.31, grijs);
+    magazijn = D(0.044, 0.028, 0.34, 0, 0.055, 0.0, rook); for (let i = 0; i < 9; i++) { const p = D(0.034, 0.02, 0.012, 0, 0.0025, -0.14 + i * 0.034, messing); g.remove(p); magazijn.add(p); }
+    D(0.036, 0.11, 0.05, 0, -0.095, 0.06, zwart, -0.25); D(0.032, 0.09, 0.04, 0, -0.095, -0.12, zwart, 0.2); D(0.052, 0.13, 0.05, 0, -0.03, 0.27, zwart); D(0.03, 0.03, 0.05, 0, 0.08, 0.03, zwart); R(0.024, 0, 0.118, 0.03); g.userData.stip = [0, 0.118, 0.03]; vizier = 0.118; mond = -0.34;
+  } else if (id === "bunzing") {       // ouderwets, met hout en een rond geperforeerd loophuis
+    C(0.027, 0.32, 0, 0.012, 0, zwart); D(0.046, 0.05, 0.3, 0, -0.024, 0.04, hout); C(0.024, 0.2, 0, 0.012, -0.25, grijs); for (let i = 0; i < 5; i++) C(0.0255, 0.012, 0, 0.012, -0.18 - i * 0.034, zwart); C(0.013, 0.05, 0, 0.012, -0.37, zwart);
+    magazijn = D(0.03, 0.21, 0.048, 0, -0.14, -0.1, grijs, 0.1); D(0.038, 0.11, 0.05, 0, -0.085, 0.14, hout, -0.5); D(0.044, 0.1, 0.22, 0, -0.045, 0.27, hout, 0.12); D(0.03, 0.012, 0.012, 0.035, 0.02, -0.03, chroom);
+    D(0.008, 0.028, 0.01, 0, 0.048, -0.33, zwart); for (const x of [-0.012, 0.012]) D(0.009, 0.026, 0.012, x, 0.048, 0.06, zwart); vizier = 0.066; mond = -0.4;
+  } else if (id === "lynx") {          // slank en lang, met een kleine kijker
+    D(0.05, 0.08, 0.34, 0, 0, 0, grijs); D(0.054, 0.056, 0.32, 0, 0.004, -0.33, zand); for (let i = 0; i < 6; i++) D(0.058, 0.02, 0.022, 0, 0.006, -0.21 - i * 0.048, zwart); C(0.012, 0.22, 0, 0.012, -0.59, zwart); C(0.019, 0.08, 0, 0.012, -0.73, grijs);
+    magazijn = D(0.034, 0.18, 0.07, 0, -0.12, -0.08, zand, 0.18); D(0.036, 0.12, 0.05, 0, -0.095, 0.12, zwart, -0.3); D(0.03, 0.034, 0.2, 0, 0.012, 0.25, zwart); D(0.044, 0.12, 0.09, 0, -0.018, 0.35, zand); D(0.03, 0.08, 0.035, 0, -0.065, -0.36, zwart);
+    D(0.036, 0.022, 0.12, 0, 0.05, -0.02, zwart); C(0.021, 0.11, 0, 0.088, -0.03, zwart); C(0.018, 0.004, 0, 0.088, -0.087, lens); R(0.024, 0, 0.138, -0.02); g.userData.stip = [0, 0.138, -0.02]; vizier = 0.138; mond = -0.77;
+  } else if (id === "wolf") {          // magazijn achter de greep, daardoor lekker kort
+    D(0.056, 0.1, 0.5, 0, -0.005, 0.1, groen); D(0.05, 0.03, 0.34, 0, 0.056, 0.02, zwart); D(0.06, 0.07, 0.16, 0, -0.005, -0.22, zwart); C(0.013, 0.14, 0, 0.01, -0.36, grijs); C(0.021, 0.06, 0, 0.01, -0.44, zwart);
+    magazijn = D(0.036, 0.18, 0.075, 0, -0.13, 0.22, zwart, 0.16); D(0.036, 0.12, 0.05, 0, -0.1, 0.03, zwart, -0.25); D(0.06, 0.13, 0.03, 0, -0.012, 0.36, zwart); D(0.032, 0.09, 0.035, 0, -0.075, -0.24, zwart, 0.1);
+    D(0.04, 0.025, 0.07, 0, 0.08, 0.0, zwart); R(0.027, 0, 0.122, 0.0); g.userData.stip = [0, 0.122, 0.0]; vizier = 0.122; mond = -0.48;
   } else if (id === "valk") {
     D(0.055, 0.075, 0.5, 0, 0, 0.02, groen); D(0.05, 0.045, 0.3, 0, -0.01, -0.34, groen); C(0.015, 0.62, 0, 0.018, -0.74, zwart); D(0.05, 0.035, 0.09, 0, 0.018, -1.06, zwart);
     magazijn = D(0.04, 0.1, 0.1, 0, -0.08, -0.05, zwart); D(0.038, 0.12, 0.05, 0, -0.09, 0.17, groen, -0.35); D(0.05, 0.13, 0.2, 0, -0.02, 0.36, groen); D(0.045, 0.03, 0.14, 0, 0.06, 0.33, zwart);

@@ -144,7 +144,7 @@ def denk(bot, potje, dt, nu):
     # 2. Bewegen
     snelheid = 4.4 * wapen["snelheid"]
     vx = vz = 0.0
-    mes = "bereik" in wapen                       # besmette bots hebben alleen een mes
+    mes = "bereik" in wapen                       # besmetten, en het laatste wapen in Gun Game
     ver = math.hypot(doel.x - bot.x, doel.z - bot.z) if doel else 0
     if doel and not (mes and ver > 1.8):
         dx, dz, afstand = doel.x - bot.x, doel.z - bot.z, ver or 1
@@ -152,8 +152,10 @@ def denk(bot, potje, dt, nu):
             brein["zij_tot"] = nu + random.uniform(0.5, 1.3)
             brein["zij"] = random.choice((-1, 0, 1))
         vooruit = 0.7 if afstand > wapen["vol_tot"] * 0.8 else (-0.4 if afstand < 3 else 0)
-        if potje.modus == "infected":             # overlevers lopen juist achteruit
-            vooruit = 0 if mes else (-0.8 if afstand < 9 else 0)
+        if mes:
+            vooruit = 0
+        elif potje.modus == "infected":           # overlevers lopen juist achteruit
+            vooruit = -0.8 if afstand < 9 else 0
         zij = brein.get("zij", 0) * 0.6
         vx = (dx * vooruit - dz * zij) / afstand * snelheid
         vz = (dz * vooruit + dx * zij) / afstand * snelheid

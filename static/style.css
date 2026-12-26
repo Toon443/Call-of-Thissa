@@ -39,11 +39,11 @@ input[type=range]{width:100%;accent-color:var(--oranje);height:30px}
 #lijst p{color:#d3e2e0}
 .uitrusting{padding:18px 22px 20px;align-self:end}
 .bouwer{margin-top:10px;display:grid;gap:12px}dialog .bouwer{margin-bottom:16px}
-.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
 .tabs button{padding:6px 10px;text-align:left;line-height:1.2;border-radius:0;border-bottom:4px solid transparent}
 .tabs button[aria-selected=true]{border-color:var(--oranje);background:#ffffff3d}
 .tabs small{display:block;font-size:13px;font-weight:500;min-height:16px}
-.wapens{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.wapens{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:8px}
 .extra{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:20px}
 .extra h3{margin:0 0 6px;font-size:16px}
 .extra>div>div{display:grid;gap:8px;grid-template-columns:1fr}.extra>div:last-child>div{grid-template-columns:repeat(6,minmax(0,1fr))}
@@ -136,6 +136,11 @@ dialog::backdrop{background:#07282fb0}#classtip{margin-bottom:14px}
 #lobby.infected #teams{grid-template-columns:1fr}#lobby.infected .team.oranje{display:none}
 #lobby.infected .team.blauw{background:#3f7526}#lobby.infected #team0{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}
 @media(max-height:800px) and (min-width:761px){#lobby{gap:8px;padding-block:10px}#lobby h1{font-size:38px}.uitnodigen{padding:10px 24px}.uitnodigen strong{font-size:50px}#lobby .knoppen{padding:8px 24px}.opties{padding:10px 24px}}
+
+/* Gun Game: geen teams, dus één lijst en één scorebord */
+#lobby.ffa #teams{grid-template-columns:1fr}#lobby.ffa .team.oranje{display:none}#lobby.ffa #team0{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}
+.ffa #bord{grid-template-columns:1fr}.ffa #bord table:last-child caption{background:var(--blauw)}.ffa #stand small{white-space:pre-line;margin-top:0;padding:3px 8px;background:#07282fa6;line-height:1.3}
+.aanraak.ffa #midden{top:29%}.aanraak.ffa #stand small{margin-top:0;font-size:11px;padding:2px 6px}
 
 /* ---------- telefoon en tablet ---------- */
 html{-webkit-text-size-adjust:100%;-webkit-touch-callout:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}

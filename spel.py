@@ -1,4 +1,4 @@
-"""De spelregels: spelers, lobby's en de spelmodi (Team Deathmatch, Infected en Prophunt)."""
+"""De spelregels: spelers, lobby's en de spelmodi (Team Deathmatch, Infected, Prophunt en Gun Game)."""
 import json
 import math
 import random
@@ -13,6 +13,8 @@ CONFIG = json.loads((Path(__file__).parent / "wapens.json").read_text(encoding="
 WAPENS, WERPWAPENS, SKINS = CONFIG["wapens"], CONFIG["werpwapens"], CONFIG["skins"]
 WAPEN_LIJST = list(WAPENS)
 STREAKS = CONFIG["streaks"]       # beloningen voor kills achter elkaar, zonder dood te gaan
+# Gun Game: alle wapens op volgorde van soort, met het mes als laatste.
+GUNGAME = [w for groep in CONFIG["gungame_groepen"] for w in WAPENS if WAPENS[w]["groep"] == groep] + ["mes"]
 
 # ---- Deze getallen kun je gerust aanpassen ----
 MAX_SPELERS = 8          # 4 tegen 4
@@ -26,8 +28,8 @@ AFTELLEN = 4
 EINDSCHERM = 10
 EERSTE_BESMETTING = 8     # Infected: zoveel seconden na de start wordt iemand besmet
 RESPAWN_BESMET = 2.0
-MODI = ("tdm", "infected", "prophunt")
-STANDAARD_MINUTEN = {"tdm": 8, "infected": 8, "prophunt": 3}
+MODI = ("tdm", "gungame", "infected", "prophunt")
+STANDAARD_MINUTEN = {"tdm": 8, "gungame": 15, "infected": 8, "prophunt": 3}
 VERSTOPTIJD = 45          # Prophunt: zoveel seconden mogen de props zich verstoppen
 PROP_WISSELS = 3          # Prophunt: zo vaak mag je van prop veranderen
 FLUIT_PAUZE = 4.0         # Prophunt: seconden tussen twee keer fluiten
@@ -57,6 +59,7 @@ class Speler:
         self.wordt_besmet = False
         self.uitrusting = {"wapen": "vk7", "pistool": "p9", "werp": "granaat", "skin": "jungle"}
         self.kills = self.deaths = 0
+        self.trede = 0            # Gun Game: bij welk wapen je bent (0 = het eerste)
         self.leven_nr = 0
         self.reset()
 
@@ -158,6 +161,8 @@ class Lobby:
     def erbij(self, speler):
         speler.lobby = self
         speler.kills = speler.deaths = 0
+        # Later binnenkomen bij Gun Game? Dan begin je gelijk met wie achteraan staat.
+        speler.trede = self.laagste_trede()
         speler.reset()
         thuis = [s.thuis for s in self.mensen()]
         speler.team = speler.thuis = 0 if thuis.count(0) <= thuis.count(1) else 1
@@ -209,8 +214,9 @@ class Lobby:
                 naam = next((n for n in bots.NAMEN if n not in gebruikt), "Bot")
                 bot = Speler(f"b{self.volgnummer}", naam)
                 bot.team = bot.thuis = team
+                bot.trede = self.laagste_trede()
                 bot.lobby = self
-                groep = random.choice(["assault", "assault", "assault", "lmg", "shotgun", "sniper"])
+                groep = random.choice(["assault", "assault", "smg", "lmg", "shotgun", "sniper"])
                 bot.uitrusting = {
                     "wapen": random.choice([w for w in WAPENS if WAPENS[w]["groep"] == groep]),
                     "pistool": "p9", "werp": "granaat", "skin": random.choice(list(SKINS))}
@@ -231,7 +237,7 @@ class Lobby:
             "bots": self.bots, "niveau": self.niveau, "score": self.score, "kaart": self.wereld.id,
             "rondes": self.rondes, "ronde": self.ronde, "prop_team": self.prop_team,
             "spelers": [{"id": s.id, "naam": s.naam, "team": s.team, "uit": s.uitrusting,
-                         "bot": s.is_bot, "k": s.kills, "d": s.deaths}
+                         "bot": s.is_bot, "k": s.kills, "d": s.deaths, "n": s.trede}
                         for s in self.spelers.values()],
         })
 
@@ -242,7 +248,10 @@ class Lobby:
         infected = self.modus == "infected"
         if infected and len(self.spelers) < 2:
             return "Voor Infected heb je minstens 2 spelers nodig. Zet bots aan of wacht op een vriend."
-        if not infected and (not self.in_team(0) or not self.in_team(1)):
+        if self.modus == "gungame":
+            if len(self.spelers) < 2:
+                return "Voor Gun Game heb je minstens 2 spelers nodig. Zet bots aan of wacht op een vriend."
+        elif not infected and (not self.in_team(0) or not self.in_team(1)):
             return "Beide teams hebben minstens één speler nodig. Zet bots aan of wacht op een vriend."
         nu = time.perf_counter()
         self.score = [0, 0]
@@ -250,7 +259,7 @@ class Lobby:
         self.fase, self.fase_tot = "aftellen", nu + AFTELLEN
         self.ronde, self.prop_team, self.verstop_tot, self.gefloten = 1, 0, 0, None
         for s in self.spelers.values():
-            s.kills = s.deaths = 0
+            s.kills = s.deaths = s.trede = 0
             s.wordt_besmet = False
             if infected:
                 s.team = 0                    # iedereen begint als overlever
@@ -348,6 +357,28 @@ class Lobby:
         self.gefloten = (x, z, nu)
         self.stuur({"t": "fluit", "p": [round(s.x, 1), round(s.y + 0.5, 1), round(s.z, 1)]})
 
+    # ---------- Gun Game ----------
+    def trede_omhoog(self, s, nu):
+        """Een kill met je huidige wapen: door naar het volgende. Een kill met het mes: gewonnen."""
+        if s.trede >= len(GUNGAME):
+            self.einde(nu)
+            return
+        if s.leeft:
+            self.geef_wapens(s)
+            s.hand = s.herlaad_klaar = 0
+            s.volgende_schot = nu + 0.3       # kogels van het vorige wapen die nog onderweg zijn, tellen niet
+        s.stuur({"t": "trede", "wapens": s.wapens, "leeft": s.leeft})
+
+    def laagste_trede(self):
+        return min((s.trede for s in self.spelers.values()), default=0)
+
+    def beste_speler(self):
+        """Wie staat voor? Bij gelijke stand telt wie het minst dood ging. Echt gelijk: niemand."""
+        lijst = sorted(((s.trede, s.kills, -s.deaths, s.id) for s in self.spelers.values()), reverse=True)
+        if len(lijst) > 1 and lijst[0][:3] == lijst[1][:3]:
+            return None
+        return lijst[0][3] if lijst else None
+
     # ---------- Infected ----------
     def infected_bezig(self):
         return self.modus == "infected" and self.fase != "lobby"
@@ -400,18 +431,34 @@ class Lobby:
             if WAPENS[s.wapens[0]]["groep"] != "shotgun":
                 s.wapens[0] = "ram"
             s.granaten = 0
+        elif self.modus == "gungame":         # één wapen tegelijk, voor iedereen dezelfde volgorde
+            s.wapens, s.granaten = [GUNGAME[min(s.trede, len(GUNGAME) - 1)]], 0
         s.munitie = [[WAPENS[w]["magazijn"], WAPENS[w]["reserve"]] for w in s.wapens]
 
+    def vijand_van(self, a, b):
+        """In Gun Game is iedereen je vijand, anders alleen het andere team."""
+        return a is not b and (self.modus == "gungame" or a.team != b.team)
+
     def vijanden(self, speler):
-        return [s for s in self.spelers.values() if s.team != speler.team and s.leeft]
+        return [s for s in self.spelers.values() if s.leeft and self.vijand_van(s, speler)]
+
+    def losse_plek(self, vijanden):
+        """Gun Game: een plek ergens op de map, ver van iedereen en liefst uit het zicht."""
+        def punten(plek):
+            x, z = plek
+            som = min([math.hypot(v.x - x, v.z - z) for v in vijanden] + [30])
+            if any(self.wereld.vrij_zicht((x, 1.6, z), v.oog()) for v in vijanden):
+                som -= 12
+            return som
+        return max(random.sample(self.wereld.vrije_plekken, 25), key=punten)
 
     def spawn(self, s, nu):
         nieuw_besmet = s.wordt_besmet
         if nieuw_besmet:
             s.wordt_besmet, s.team = False, 1
         # Kies een plek ver van vijanden, het liefst aan je eigen kant.
-        vijanden, vrienden = self.vijanden(s), [v for v in self.spelers.values()
-                                                if v.team == s.team and v.leeft and v is not s]
+        vijanden = self.vijanden(s)
+        vrienden = [v for v in self.spelers.values() if v.leeft and v is not s and v not in vijanden]
         beste, beste_punten = None, -1e9
         for kant in (0, 1):
             for (x, z) in self.wereld.spawns[kant]:
@@ -423,9 +470,14 @@ class Lobby:
                 punten += random.random() * 3
                 if punten > beste_punten:
                     beste, beste_punten = (x, z), punten
+        if self.modus == "gungame":
+            beste = self.losse_plek(vijanden)
         s.reset()
         s.x, s.z = beste
         s.yaw = -math.pi / 2 if s.x < 0 else math.pi / 2      # kijk naar het midden
+        if self.modus == "gungame":                           # kijk de kant op waar je het verst kunt kijken
+            s.yaw = max((i * math.pi / 4 for i in range(8)), key=lambda y: self.wereld.straal_wereld(
+                (s.x, 1.6, s.z), (-math.sin(y), 0, -math.cos(y)), 40))
         s.leeft = True
         s.leven_nr += 1
         s.schild_tot = nu + SPAWN_SCHILD
@@ -485,7 +537,7 @@ class Lobby:
             munitie, wapen = s.munitie[s.hand], s.wapen()
             erbij = min(wapen["magazijn"] - munitie[0], munitie[1])
             munitie[0] += erbij
-            if self.modus != "prophunt":      # hunters raken nooit door hun kogels heen
+            if self.modus not in ("prophunt", "gungame"):      # daar raak je nooit door je kogels heen
                 munitie[1] -= erbij
             s.herlaad_klaar = 0
 
@@ -514,7 +566,7 @@ class Lobby:
         munitie = s.munitie[s.hand]
         if self.fase != "bezig" or not s.leeft or s.herlaad_klaar or s.prop or self.verstoppen(nu) or s.id in self.drones:
             return
-        mes = "bereik" in wapen
+        mes, wapen_id = "bereik" in wapen, s.wapens[s.hand]
         if munitie[0] <= 0 and not mes:
             s.stuur({"t": "munitie", "m": s.munitie})
             return
@@ -559,10 +611,10 @@ class Lobby:
                 punten = wapen["schade"] * factor * (wapen["hoofd"] if hoofd else 1)
                 oud = schade.get(geraakt.id, (0, False))
                 schade[geraakt.id] = (oud[0] + punten, oud[1] or hoofd)
-        self.stuur({"t": "schot", "id": s.id, "w": s.wapens[s.hand],
+        self.stuur({"t": "schot", "id": s.id, "w": wapen_id,
                     "o": [round(v, 2) for v in o], "e": einden}, behalve=s)
         for vid, (punten, hoofd) in schade.items():
-            self.doe_schade(self.spelers[vid], punten, s, s.wapens[s.hand], hoofd, nu)
+            self.doe_schade(self.spelers[vid], punten, s, wapen_id, hoofd, nu)
         for vid in drones:
             self.drone_weg(vid)
         self.kogels_op(s)
@@ -601,15 +653,20 @@ class Lobby:
         elif self.modus == "prophunt":
             wacht = 0                         # je kijkt mee tot de volgende ronde
         v.respawn_om = nu + wacht
+        klaar = self.modus == "gungame" and dader is not v and wapen == GUNGAME[dader.trede]
+        if klaar:
+            dader.trede += 1
         if dader is not v:
             dader.kills += 1
             if self.modus == "tdm":
                 self.score[dader.team] += 1
         self.stuur({"t": "kill", "dader": dader.id, "dood": v.id, "w": wapen, "hoofd": hoofd,
                     "score": self.score, "wacht": wacht,
-                    "stand": {s.id: [s.kills, s.deaths] for s in self.spelers.values()}})
+                    "stand": {s.id: [s.kills, s.deaths, s.trede] for s in self.spelers.values()}})
         if dader is not v:
             self.streak(dader)
+        if klaar:
+            self.trede_omhoog(dader, nu)
         if self.modus == "tdm" and self.score[dader.team] >= self.doel:
             self.einde(nu)
 
@@ -772,7 +829,7 @@ class Lobby:
 
     def doelen(self, dader):
         """Vijanden én de gooier zelf, maar geen teamgenoten."""
-        return [s for s in self.spelers.values() if s.leeft and (s.team != dader.team or s is dader)]
+        return [s for s in self.spelers.values() if s.leeft and (s is dader or self.vijand_van(s, dader))]
 
     def ontplof(self, p, dader, nu, wapen="granaat", straal=GRANAAT_STRAAL, schade=GRANAAT_SCHADE):
         for s in self.doelen(dader):
@@ -869,4 +926,5 @@ class Lobby:
             for s in self.besmetten():
                 s.team, s.wordt_besmet = 1, False
         self.stuur_lobby()
-        self.stuur({"t": "einde", "winnaar": winnaar, "score": self.score})
+        self.stuur({"t": "einde", "winnaar": winnaar, "score": self.score,
+                    "wie": self.beste_speler() if self.modus == "gungame" else None})

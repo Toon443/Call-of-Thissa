@@ -1,6 +1,6 @@
 # Call of Schiet
 
-Shooter in de browser voor maximaal 8 spelers, met Team Deathmatch, Infected en Prophunt op vijf maps.
+Shooter in de browser voor maximaal 8 spelers, met Team Deathmatch, Gun Game, Infected en Prophunt op vijf maps.
 
 ## Spelen
 1. Pak de zip uit.
@@ -20,6 +20,8 @@ De host kiest in de lobby de spelmodus, de map, de speeltijd, het aantal kills o
 - **Team Deathmatch**: het eerste team met genoeg kills wint. Met kills achter elkaar, zonder dood te gaan, verdien je:
   3 kills een UAV (20 seconden iedereen op de minimap), 4 kills een drone die je bestuurt en laat ontploffen,
   5 kills een granaatwerper met 6 granaten. Ga je dood, dan begin je weer bij nul.
+- **Gun Game**: iedereen tegen iedereen. Je begint met de Wesp en krijgt na elke kill het volgende van de 26 wapens.
+  Als laatste krijg je een mes: wie daarmee een kill maakt, wint. Is de tijd om, dan wint wie het verst is.
 - **Infected**: iedereen begint als overlever en na 8 seconden wordt iemand besmet. Besmetten hebben een mes
   en zijn sneller. Wie wordt uitgeschakeld, wordt ook besmet. Haalt een overlever de eindtijd, dan winnen de overlevers.
 - **Prophunt**: één team verandert in voorwerpen (props) en krijgt 45 seconden om zich te verstoppen. De hunters zoeken
@@ -53,7 +55,7 @@ Pijl links start je drone, pijl rechts pakt je granaatwerper.
 Als prop: pijl links en rechts prop kiezen, driehoek veranderen, L2 vastzetten, R2 fluiten, R1 flashbang.
 
 ## Zelf aanpassen
-- `wapens.json`: alle wapens, werpwapens en skins (schade, tempo, magazijn, kleuren) en de kill streaks. Een makkelijke plek om te beginnen.
+- `wapens.json`: alle wapens, werpwapens en skins (schade, tempo, magazijn, kleuren) en de kill streaks. Met `gungame_groepen` kies je de volgorde in Gun Game. Een makkelijke plek om te beginnen.
 - `spel.py`: de spelregels. Bovenaan staan getallen zoals `LEVEN`, `VERSTOPTIJD` en `PROP_WISSELS`.
 - `kaarten.py`: de maps, elk een lijst met blokken en props.
 - `props.json`: naam en maat van alle props. Hoe ze eruitzien staat in `static/props.js`.
