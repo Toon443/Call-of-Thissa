@@ -287,11 +287,11 @@ dialog{padding:14px}
 .potje:has(#pauze:not([hidden])) #zhud,.potje:has(#scorebord:not([hidden])) #zhud{visibility:hidden}
 .zombies #punten{top:56%}
 .zombieuitleg summary{cursor:pointer;font-weight:700}
-#duim #k_gebruik{--r:270px;--b:150px;width:76px;height:76px;font-size:16px;background:#c99a12d0}
+#duim #k_gebruik{--r:160px;--b:150px;width:76px;height:76px;font-size:16px;background:#c99a12d0}
 .aanraak:not(.pad) #zhud{z-index:1}
 .aanraak #zronde{top:4px}.aanraak #zronde b{font-size:44px}.aanraak #zronde span{font-size:12px}
 .aanraak #zactief{top:64px;font-size:13px}
 .aanraak #zspelers{left:calc(130px + env(safe-area-inset-left));top:10px;width:128px;font-size:11px;gap:2px}.aanraak #zspelers div{padding:1px 6px}
 .aanraak #zgoud{right:auto;left:calc(50% + 14px);bottom:calc(62px + env(safe-area-inset-bottom));text-align:left;font-size:12px}.aanraak #zgoud b{font-size:24px;margin-right:4px}.aanraak #zplus{right:auto;left:0;bottom:26px;font-size:17px}
-.aanraak #zperks{left:calc(10px + env(safe-area-inset-left));top:128px;bottom:auto;max-width:120px;gap:3px}.aanraak #zperks b{font-size:10px;padding:1px 6px}
+.aanraak #zperks{left:calc(146px + env(safe-area-inset-left));top:12px;bottom:auto;max-width:200px;gap:3px}.aanraak #zperks b{font-size:10px;padding:1px 6px}
 .aanraak #zaanbod{top:56%;width:46vw}.aanraak #zaanbodtekst{font-size:13px;padding:3px 10px}.aanraak #zbalk{width:140px;height:6px;margin-top:4px}

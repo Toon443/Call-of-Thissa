@@ -1,6 +1,7 @@
 # Call of Schiet
 
-Shooter in de browser voor maximaal 8 spelers, met Team Deathmatch, Gun Game, Infected en Prophunt op acht maps.
+Shooter in de browser voor maximaal 8 spelers, met Team Deathmatch, Gun Game, Infected en Prophunt op acht maps,
+en Zombies op twee eigen maps.
 
 ## Spelen
 1. Pak de zip uit.
@@ -28,9 +29,27 @@ Met + en - onder elk team kiest de host hoeveel bots daar meedoen, van 0 tot 4. 
 - **Prophunt**: één team verandert in voorwerpen (props) en krijgt 45 seconden om zich te verstoppen. De hunters zoeken
   met een shotgun en een pistool. Alle props gevonden? Dan winnen de hunters de ronde, anders de props. Daarna wisselen de
   teams van rol. Een prop mag 3 keer veranderen, heeft 2 flashbangs, kan zich vastzetten en kan fluiten om te lokken.
+- **Zombies**: samen of alleen zo veel mogelijk rondes overleven. Zie hieronder.
+
+### Zombies
+Je begint met 500 goud en een pistool. Elke ronde komen er meer zombies en ze worden sterker en sneller.
+- **Goud** krijg je door zombies te raken en te doden. Een hoofdschot en het mes leveren het meest op.
+- **Ramen**: zombies trekken de planken los. Houd F vast om ze terug te zetten; dat levert ook goud op.
+- **Deuren** koop je open, zodat je bij de rest van de map komt. Iedereen heeft daar wat aan.
+- **Wapens** koop je aan de muur, of je neemt een gok bij de **mystery box** (950 goud, willekeurig wapen).
+  De box verhuist soms naar een andere plek. Op de minimap is hij het blauwe vierkantje.
+- **Perks** koop je bij een automaat: Stierenbloed (dubbele levens), Vlugge vingers (twee keer zo snel herladen),
+  Tweede adem (alleen: jezelf overeind helpen, hooguit 3 keer; samen: anderen twee keer zo snel helpen)
+  en Dubbelschot (elke kogel telt als twee).
+- **Neer**: zonder levens ga je op de grond liggen en ben je je perks kwijt. Een ander kan je overeind helpen door F vast te
+  houden. Komt er niemand, dan doe je de volgende ronde weer mee. Ligt iedereen, dan is het potje voorbij.
+- **Bonussen** die zombies soms laten vallen: volle kogels, één klap (alles gaat in één keer dood), dubbel goud en grote knal.
+
+Bots doen niet mee. Zombies trekken zich niets aan van rook, wel van een flashbang.
 
 ## Maps
-Haven, Bouwplaats, Boerderij, Supermarkt en Dorp (drie keer zo groot). Drie maps hebben twee verdiepingen met trappen:
+Voor Zombies zijn er het Ziekenhuis (9 zalen) en het Kerkhof (7 gebieden), allebei groot en in het donker.
+De andere modi spelen op Haven, Bouwplaats, Boerderij, Supermarkt en Dorp (drie keer zo groot). Drie maps hebben twee verdiepingen met trappen:
 Flatgebouw, Vliegveld (groot) en Kasteel (groot). Je minimap laat de verdieping zien waar je bent. Een kleine, lichte stip
 is iemand op de andere verdieping. Elke map heeft 10 eigen props.
 
@@ -39,6 +58,8 @@ WASD lopen, muis kijken en schieten, rechtermuis richten, Shift rennen, spatie s
 R herladen, 1/2 wapen wisselen, muiswiel of E tijdens het richten met een sniper: 1x of 2x zoom, G werpwapen, Tab scorebord, Esc menu.
 
 4 drone starten en 5 granaatwerper pakken, als je ze verdiend hebt. Zijn al je kogels op, dan krijg je een mes.
+
+In Zombies: F kopen, planken terugzetten en helpen (vasthouden).
 
 Als prop: muiswiel of 1 t/m 0 prop kiezen, E veranderen, Q of rechtermuis vastzetten, F fluiten, G flashbang.
 
@@ -86,17 +107,20 @@ Linkerstick lopen, L3 rennen, rechterstick kijken, R2 schieten, L2 richten, krui
 vierkant herladen, driehoek wapen wisselen, R1 of L1 werpwapen, pijl omhoog scorebord, Options menu.
 In de menu's kies je met de pijltjes en kruis. Met L1 en R1 blader je door de wapensoorten.
 L3 tijdens het richten met een sniper: 1x of 2x zoom. Pijl links start je drone, pijl rechts pakt je granaatwerper.
+In Zombies: vierkant tikken is herladen, vierkant vasthouden is kopen, planken terugzetten en helpen.
 Als prop: pijl links en rechts prop kiezen, driehoek veranderen, L2 vastzetten, R2 fluiten, R1 flashbang.
 
 ## Zelf aanpassen
-- `wapens.json`: alle wapens, werpwapens en skins (schade, tempo, magazijn, kleuren), de opzetstukken (`vizieren` en `opzetstukken`), de perks en de kill streaks. Met `gungame_groepen` kies je de volgorde in Gun Game. Een makkelijke plek om te beginnen.
+- `wapens.json`: alle wapens, werpwapens en skins (schade, tempo, magazijn, kleuren), de opzetstukken (`vizieren` en `opzetstukken`), de perks en de kill streaks. Onder `zombies` staan de prijzen en perks van Zombies. Met `gungame_groepen` kies je de volgorde in Gun Game. Een makkelijke plek om te beginnen.
 - `spel.py`: de spelregels. Bovenaan staan getallen zoals `LEVEN`, `VERSTOPTIJD` en `PROP_WISSELS`.
-- `kaarten.py`: de maps, elk een lijst met blokken en props.
+- `zombies.py`: de regels van Zombies. Bovenaan staan getallen zoals `KLAP`, `NEER_TIJD` en `BONUS_KANS`.
+- `zombiekaarten.py`: de twee maps van Zombies.
+- `kaarten.py`: de andere maps, elk een lijst met blokken en props.
 - `props.json`: naam en maat van alle props. Hoe ze eruitzien staat in `static/props.js`.
 - `wereld.py`: rekenwerk voor botsingen, kogels en routes.
 - `bots.py`: hoe slim de bots zijn.
 - `server.py`: verbindingen en lobby's.
-- `static/`: wat je in de browser ziet (JavaScript).
+- `static/`: wat je in de browser ziet (JavaScript). De zombies staan in `static/zombies.js`.
 
 Herstart het spel na een aanpassing.
 
