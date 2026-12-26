@@ -41,6 +41,7 @@ FLASH_STRAAL = 22.0
 FLASH_DUUR = 4.2          # seconden blind als hij vlak voor je neus afgaat
 GRANAAT_STRAAL = 6.0
 GRANAAT_SCHADE = 130
+ROOK_ZICHT = 1.8          # zo dichtbij zien bots je nog wel in de rook (straal en duur van de wolk: wapens.json)
 CLAYMORE_BEREIK = 2.6      # zo dichtbij moet een vijand komen (staat ook in static/modellen.js, voor de lichtstralen)
 CLAYMORE_HOEK = 60         # graden links en rechts van de voorkant
 CLAYMORE_SCHERP = 1.0      # seconden na het neerzetten voordat hij werkt
@@ -193,6 +194,7 @@ class Lobby:
         self.score = [0, 0]
         self.granaten = {}
         self.claymores = {}
+        self.rook = {}               # rookwolken die er nu hangen
         self.drones = {}             # id van de bestuurder -> drone
         self.volgnummer = 0
         self.route_vrij = True
@@ -227,6 +229,7 @@ class Lobby:
         if self.fase in ("aftellen", "bezig"):
             speler.stuur({"t": "start"})
             speler.stuur(self.claymore_bericht())
+            speler.stuur(self.rook_bericht(time.perf_counter()))
             # Nam je de plek van een levende prop-bot over? Dan leef jij verder.
             if self.mag_spawnen(speler, time.perf_counter()) or len(self.levende_props()) < props_over:
                 self.spawn(speler, time.perf_counter())
@@ -321,7 +324,7 @@ class Lobby:
             return "Beide teams hebben minstens één speler nodig. Zet bots aan of wacht op een vriend."
         nu = time.perf_counter()
         self.score = [0, 0]
-        self.granaten, self.drones, self.claymores = {}, {}, {}
+        self.granaten, self.drones, self.claymores, self.rook = {}, {}, {}, {}
         self.fase, self.fase_tot = "aftellen", nu + AFTELLEN
         self.ronde, self.prop_team, self.verstop_tot, self.gefloten = 1, 0, 0, None
         for s in self.spelers.values():
@@ -909,6 +912,9 @@ class Lobby:
             if nu < g["om"]:
                 continue
             del self.granaten[gid]
+            if g["soort"] == "rook":
+                self.maak_rook(gid, p, nu)
+                continue
             self.stuur({"t": "boem", "soort": g["soort"], "p": [round(c, 2) for c in p]})
             if g["van"].lobby is not self:         # de gooier is al weg
                 continue
@@ -916,6 +922,45 @@ class Lobby:
                 self.flash(p, g["van"], nu)
             else:
                 self.ontplof(p, g["van"], nu, g["soort"])
+
+    # ---------- rook ----------
+    def maak_rook(self, gid, p, nu):
+        """Een wolk op de vloer onder de granaat. De browser tekent hem, de bots houden er rekening mee."""
+        vloer = self.wereld.bodem(p[0], p[2], p[1], 0.05) + 0.1
+        hoog = min(1.1, self.wereld.straal_wereld((p[0], vloer, p[2]), (0, 1, 0), 2) - 0.1)      # niet door een laag plafond
+        self.rook[gid] = {"p": (p[0], vloer + max(0, hoog), p[2]), "vanaf": nu}
+        self.stuur(self.rook_bericht(nu))
+
+    def rook_bericht(self, nu):
+        return {"t": "rook", "r": [[rid] + [round(v, 2) for v in r["p"]] + [round(nu - r["vanaf"], 2)]
+                                   for rid, r in self.rook.items()]}
+
+    def rook_stap(self, nu):
+        weg = [rid for rid, r in self.rook.items() if nu - r["vanaf"] >= WERPWAPENS["rook"]["duur"]]
+        for rid in weg:
+            del self.rook[rid]
+        if weg:
+            self.stuur(self.rook_bericht(nu))
+
+    def rook_ertussen(self, a, b, nu):
+        """Hangt er rook tussen a en b? Zelfde regels als rookTussen in static/main.js."""
+        if not self.rook or math.dist(a, b) < ROOK_ZICHT:
+            return False
+        info = WERPWAPENS["rook"]
+        for r in self.rook.values():
+            tijd = nu - r["vanaf"]
+            if tijd > info["duur"] - 1.5:                  # bijna opgetrokken
+                continue
+            # Het punt op de kijklijn dat het dichtst bij het midden van de wolk ligt. De wolk is platter dan een bol.
+            m, plat = r["p"], (1, 1.5, 1)
+            lijn = [(b[i] - a[i]) * plat[i] for i in range(3)]
+            naar = [(m[i] - a[i]) * plat[i] for i in range(3)]
+            k = max(0, min(1, sum(lijn[i] * naar[i] for i in range(3)) / sum(v * v for v in lijn)))
+            punt = [a[i] + (b[i] - a[i]) * k for i in range(3)]
+            if (math.dist(naar, [v * k for v in lijn]) < info["straal"] * 0.8 * min(1, tijd)
+                    and self.wereld.vrij_zicht(m, punt)):    # de wolk gaat niet door muren
+                return True
+        return False
 
     # ---------- claymores ----------
     def claymore_plek(self, s):
@@ -1061,6 +1106,7 @@ class Lobby:
                 bots.denk(s, self, dt, nu)
             s.geschiedenis.append((nu, s.x, s.y, s.z, s.hoogte()))
         if self.fase == "bezig":
+            self.rook_stap(nu)
             self.granaten_stap(dt, nu)
             self.drones_stap(nu)
             self.claymores_stap(nu)
@@ -1084,8 +1130,9 @@ class Lobby:
         if self.fase != "bezig":
             return
         self.fase, self.fase_tot = "einde", nu + EINDSCHERM
-        self.granaten, self.drones, self.claymores = {}, {}, {}
+        self.granaten, self.drones, self.claymores, self.rook = {}, {}, {}, {}
         self.stuur(self.claymore_bericht())
+        self.stuur(self.rook_bericht(nu))
         a, b = self.score
         winnaar = -1 if a == b else (0 if a > b else 1)
         if self.modus == "infected":
